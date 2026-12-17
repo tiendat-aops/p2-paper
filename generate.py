@@ -376,7 +376,7 @@ pair = json.loads(Path("data/example.json").read_text())
 assert [r["solution_id"] for r in pair["4"]["examples"]] == [
     r["solution_id"] for r in pair["6"]["examples"]
 ]
-c = chart("shared-cutoff", 300, 239)
+c = chart("shared-cutoff", 530, 234)
 muted, light = "#52647A", "#B6C1CB"
 rust, pine = "#B5421B", "#006F6B"
 
@@ -399,19 +399,52 @@ def stop_marker(x, y, color):
     point(x, y, 2.2, "#FFFFFF")
 
 
-txt(2, 226, "Where does the verifier stop?", ink, size=14)
-box(3, 203, 10, 11, "#FCE4A8")
-txt(18, 205, "First error", ink, size=10)
-stroke(93, 209, 111, 209, muted, 1.1, (3, 2))
-txt(116, 205, "Dev cutoff", ink, size=10)
-stop_marker(205, 209, ink)
-txt(216, 205, "First alarm", ink, size=10)
-stroke(2, 196, 298, 196, ink, 0.8)
-stroke(164, 191, 164, 5, "#D4DAE2", 0.7)
-for l, left, heading in [(4, 46, "L4   Within solution"), (6, 184, "L6   Across solutions")]:
+labels = json.loads(Path("data/trace-labels.json").read_text())
+assert [x["id"] for x in labels] == ["math-47", "math-977"]
+assert labels[1]["final_answer_correct"]
+
+
+def formula(x, y, expression, color=ink):
+    # A vertical bar switches between regular and subscript text.
+    for i, token in enumerate(expression.split("|")):
+        sub = i % 2
+        font, size = "Times-Roman", 8 if sub else 12
+        c.setFont(font, size)
+        c.setFillColor(HexColor(color))
+        c.drawString(x, y - 3 * sub, token)
+        x += c.stringWidth(token, font, size)
+
+
+txt(3, 221, "Where does the verifier stop?", ink, size=14)
+box(270, 220, 10, 10, "#FDE8B3")
+txt(285, 221, "First error")
+stroke(360, 225, 378, 225, muted, 1.1, (3, 2))
+txt(384, 221, "Dev cutoff")
+stop_marker(461, 225, ink)
+txt(472, 221, "First alarm")
+stroke(2, 211, 527, 211, ink, 0.9)
+stroke(2, 97, 527, 97, "#C8D0DA", 0.65)
+txt(4, 195, "Worked examples", muted, size=11.5)
+for j, (topic, given, wrong, fix) in enumerate([
+    ("Logarithms", "Let y = log|10| x.  Then log|x| (1/100) = −2/y.",
+     "2y − log|x| (1/100) = 2y + 2y", "2y + 2/y"),
+    ("Ellipse", "Center (−1, 0), semiaxes 7 and 5.",
+     "Foci at (−1, 0) and (6, 0)", "Foci at (−1 ± 2√6, 0)"),
+]):
+    y = 174 - j * 94
+    txt(4, y, "AB"[j] + "    " + topic, ink, size=12)
+    txt(234, y, labels[j]["id"].upper(), muted, "right", 9)
+    formula(4, y-18, given)
+    box(3, y-42, 232, 18, "#FDE8B3")
+    txt(8, y-36, "Step 2", ink, size=10)
+    formula(55, y-36, wrong)
+    txt(8, y-56, "Fix", pine, size=10)
+    formula(55, y-56, fix, pine)
+    txt(4, y-72, ["The reciprocal disappears.", "The distance sum is correct (2 × 7 = 14)."][j], muted)
+for l, left, heading in [(4, 271, "L4   Within solution"), (6, 414, "L6   Across solutions")]:
     rows = pair[str(l)]["examples"]
     threshold = run(l)["threshold"]
-    txt(left + 48, 181, heading, ink, "mid", 11.5)
+    txt(left + 48, 195, heading, ink, "mid", 11.5)
     for j, row in enumerate(rows):
         scores = [v - threshold for v in row["step_scores"]]
         gold_step = row["first_error_step"]
@@ -421,12 +454,11 @@ for l, left, heading in [(4, 46, "L4   Within solution"), (6, 184, "L6   Across 
         assert -8 < min(scores) and max(scores) < 12
         color = pine if alarm == gold_step else rust
         outcome = "Correct" if alarm == gold_step else "Early" if alarm < gold_step else "Late"
-        base = 123 - 88 * j
+        base = 135 - 94 * j
         xs = [left + k * 32 for k in range(4)]
         ys = [base + v * 2.55 for v in scores]
-        if l == 4:
-            txt(2, base + 8, "Trace", muted, size=9)
-            txt(13, base - 8, "AB"[j], ink, "mid", 15)
+        assert row["solution_id"].endswith(labels[j]["id"])
+        assert gold_step == labels[j]["label"] + 1
         txt(left + 48, base + 38, f"{outcome} at step {alarm}", color, "mid", 11)
         box(xs[gold_step-1] - 10, base-31, 20, 63, "#FDE8B3")
         stroke(left-11, base, left+107, base, muted, 1, (3, 2))

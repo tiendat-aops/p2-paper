@@ -1,0 +1,16 @@
+[
+  {
+    "id": "math-47",
+    "problem_key": "38cbc90b3b869b46",
+    "label": 1,
+    "final_answer_correct": false,
+    "steps_sha256": "3adb4b0c0f97a161d76e2ad9375a8ba7507f20ac6b6705714f3e693311182f1e"
+  },
+  {
+    "id": "math-977",
+    "problem_key": "4e3f3bfca56511cf",
+    "label": 1,
+    "final_answer_correct": true,
+    "steps_sha256": "56658ae1460796a22961a18c3e01308d0e4feae0e8f9181fd6a2ffa4efd67318"
+  }
+]

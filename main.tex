@@ -24,14 +24,14 @@ A process reward model (PRM) assigns a score to each step. One way to evaluate t
 
 The tutor must instead act on a sequence of scores. Suppose a student makes a sign error. Even if that error receives the highest score, an earlier valid step can trigger a false alarm. Raising the threshold may fix this solution while hiding a less obvious error in another. Across solutions, the largest score on a valid step can therefore matter more than the scores on many easy steps.
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\linewidth]{figures/shared-cutoff.pdf}
-\caption{First-error decisions on two selected ProcessBench solutions. Each point shows a step score relative to the model's development cutoff, on the same scale throughout. The first point above the line triggers an alarm. Gray points follow that decision. Both models use Qwen3.5-4B, seed \resSeed{} and $N=\resMidN$.}
+\includegraphics[width=\textwidth]{figures/shared-cutoff.pdf}
+\caption{Two ProcessBench solutions with the first error at step two. We condense the original calculations and show a correction for each. Each point is the step score minus the development cutoff for that model. The first positive value triggers an alarm. Gray points come after the alarm. Both classifiers use Qwen3.5-4B, seed \resSeed{} and $N=\resMidN$.}
 \label{fig:example}
-\end{figure}
+\end{figure*}
 
-In Figure~\ref{fig:example}, both models rank the first error above the preceding step in each solution. Yet under L4, the error in A scores below the valid first step in B. Lowering the cutoff to catch A would still interrupt B too early. Under L6, one cutoff works for both.
+Figure~\ref{fig:example} shows two ways a verifier can fail. L4 misses a dropped reciprocal in A until the final step. In B, it flags a valid step before the solution gives the wrong foci of an ellipse. Checking only the final answer would also miss this error. Both models rank the first error above the preceding step in each solution. Yet under L4, the error in A scores below the valid first step in B. Lowering the cutoff to catch A would still interrupt B too early. Under L6, one cutoff works for both.
 
 We compare six training objectives that differ in which steps they emphasize. We first ask whether separating the first error from earlier steps in the same solution is sufficient. We then compare ranking all positive--negative pairs with ranking first errors against the highest-scoring valid steps across solutions. Including correct solutions in these comparisons lets us test how the classifier learns when to accept a complete derivation.
 
