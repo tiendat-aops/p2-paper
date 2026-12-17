@@ -64,6 +64,13 @@ T1 counts failures of within-solution ordering. T2 measures cross-solution thres
 \]
 These are aggregate differences. Several thresholds can attain the same coverage while missing different solutions. We also report $R=100\,T2/\feas$, the percentage of feasible solutions lost to dispersion. A model can reduce T1 and expose more intervals that a shared threshold cannot cover. We therefore report both T2 and $R$.
 
+\begin{table*}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\input{tables/losses}
+\caption{Qwen3.5-4B at $N=\resMidN$. Columns through AUC use full PB. PR denotes PRM800K. Clean is CleanAcc, AUC is valid-prefix step AUROC and $R$ is T2/Feas in percent. Each row averages the indicated number of runs.}
+\label{tab:loss}
+\end{table*}
+
 \subsection{When should the verifier accept?}
 For a clean solution $k$, let $c_k=\max_j z_{kj}$. The percentage of clean solutions with $c_k\leq t$ is $\clean(t)$. A cutoff that maximizes localization alone may flag many correct solutions. We combine the two rates using their harmonic mean. Writing $E=\exact(t)$ and $C=\clean(t)$, we use
 \[
@@ -74,6 +81,13 @@ with value zero if both rates vanish. We pool solutions across subsets before co
 The notation $\sol$ denotes a cutoff fitted on development solutions. For each model and evaluation set, we sort the distinct development scores and evaluate SolF1 between consecutive scores. We merge adjacent optimal intervals and take the midpoint of the widest optimal plateau, preferring bounded interior plateaus. We freeze this cutoff for all test solutions, including the subset analyses. The test oracle never sets the deployed cutoff.
 
 \subsection{What each objective rewards}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/decomposition.pdf}
+\caption{How ordering gains translate into first-error accuracy. Starting at zero, add the reduction in each loss relative to L1. A negative value means more errors. The dark bar shows the net change in Exact. Both panels average the same seeds on full PB at $N=\resMidN$ with Qwen3.5-4B. Rounding can affect sums.}
+\label{fig:loss}
+\end{figure*}
+
 \paragraph{Pointwise losses.}
 We label each first error positive, all preceding steps and all clean steps negative, and omit later steps. L1 averages BCE over these steps. L2 upweights positives by the batch ratio of negatives to positives, clipped as described in Appendix~\ref{app:train}. Reweighting changes the cost of a missed step. Neither loss explicitly assigns extra weight to the largest valid logit, which can determine the decision for an entire solution.
 
@@ -108,18 +122,6 @@ We compare all objectives on Qwen3.5-4B at $N=\resMidN$ training solutions. L1, 
 
 We average metrics across seeds before rounding. For each run we report 95\% percentile intervals from problem-cluster bootstrap samples of development and test, refitting the threshold on each development draw. These intervals describe sampling uncertainty within a run. We make no significance claim for differences of means.
 
-\begin{table*}[t]
-\centering\small\setlength{\tabcolsep}{4pt}
-\input{tables/losses}
-\caption{Qwen3.5-4B at $N=\resMidN$. Columns through AUC use full PB. PR denotes PRM800K. Clean is CleanAcc, AUC is valid-prefix step AUROC and $R$ is T2/Feas in percent. Each row averages the indicated number of runs.}
-\label{tab:loss}
-\end{table*}
-\begin{figure}[t]
-\centering\includegraphics[width=\linewidth]{figures/decomposition.pdf}
-\caption{Full PB misses on Qwen3.5-4B. The number at the right is the total miss rate. L4 has the smallest ordering loss, but its other losses exceed those of L1.}
-\label{fig:loss}
-\end{figure}
-
 \section{Which loss helps stopping?}
 \paragraph{The within-solution ranking paradox.}
 Table~\ref{tab:loss} and Figure~\ref{fig:loss} show why ordering alone gives a misleading result. L4 reduces mean T1 from \resOneI\% to \resFourI\%. T2 rises from \resOneD\% to \resFourD\% and T3 from \resOneT\% to \resFourT\%. Together they more than offset the ordering gain. Exact falls from \resOneEx\% to \resFourEx\%. The mean F1 decline hides a reversal at seed \resSeed, where F1 rises from \resOneSeed{} to \resFourSeed{} as clean acceptance improves.
@@ -133,22 +135,24 @@ L6 scores \resFirst, \resSecond{} and \resThird{} on full PB in seed order. Its 
 \paragraph{Weighting and clean pairs.} At seed \resSeed, L2 improves F1 over L1 (\resTwoSeed{} versus \resOneSeed{}) while lowering Exact. This illustrates how giving more weight to positives during training can change the selected operating point.
 At seed \resSeed, L5 has lower T2 than L4 but loses \resFiveTseed{} points to T3. Adding clean pairs in L6 lowers T3 to \resSixTseed{} and raises F1 from \resFiveSeed{} to \resSixSeed{}. L5 still sees clean steps through BCE. Adding pairs also changes the relative weight of existing pairs. This single comparison supports testing the clean term across more seeds.
 
-\begin{figure}[t]
-\includegraphics[width=\linewidth]{figures/scaling.pdf}
-\caption{Training size on full PB at seed \resSeed. Training sizes are equally spaced on a logarithmic axis. The middle points reuse Qwen3.5-4B at the same seed. Higher F1 and lower T2/Feas are better.}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/scaling.pdf}
+\caption{Full PB scores for Qwen3.5-4B at seed \resSeed{}. Solid lines show L6, dashed lines show BCE. The two losses nearly tie on F1 at the largest training size, where BCE has lower dispersion.}
 \label{fig:scale}
-\end{figure}
-\begin{figure}[t]
-\includegraphics[width=\linewidth]{figures/families.pdf}
-\caption{Full PB at $N=\resMidN$, seed \resSeed. Each group shows L1, L4 and L6 from left to right. Q, M and G denote Qwen3.5, Qwen2.5-Math and Gemma.}
+\end{figure*}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/families.pdf}
+\caption{Full PB changes at $N=\resMidN$, seed \resSeed{}. All bars use the same scale. Rightward bars indicate increases. Higher dispersion means that a shared cutoff misses more of the feasible solutions.}
 \label{fig:family}
-\end{figure}
+\end{figure*}
 \section{Training size and model family}
 \paragraph{More data does not give a steady gain.}
-Figure~\ref{fig:scale} compares matched runs. BCE scores \resSmall, \resOneSeed{} and \resOneEnd{} at $N=\resSmallN,\resMidN,\resBigN$. L6 peaks at the middle size and falls to \resSixEnd{} at the largest size. Its $R$ rises from \resMidQ\% to \resEndQ\% over that last increase. The math model reaches \resEndM\% at $N=\resBigN$. These endpoints leave substantial dispersion. The nonmonotone curves and single seed leave the asymptote unknown.
+Figure~\ref{fig:scale} compares matched runs. BCE scores \resSmall, \resOneSeed{} and \resOneEnd{} at $N=\resSmallN,\resMidN,\resBigN$. L6 peaks at the middle size and falls to \resSixEnd{} at the largest size. Its $R$ rises from \resMidQ\% to \resEndQ\% over that last increase. At $N=\resMidN$, the F1 gain of L6 over L1 ranges from \resMinGain{} to \resMaxGain{} points across matched seeds. Figure~\ref{fig:scale} uses the seed with the largest gain. At $N=\resBigN$, the gap for that seed narrows to \resEndGain{} points. The math model reaches \resEndM\% at $N=\resBigN$. These endpoints leave substantial dispersion. The nonmonotone curves and single seed leave the asymptote unknown.
 
 \paragraph{F1 transfers more consistently than dispersion.}
-L4 lowers T1 on all backbones (Appendix~\ref{app:runs}). Figure~\ref{fig:family} shows how F1 varies. On the math model, L1, L4 and L6 score \resMathBce, \resMathWithin{} and \resMathCross{}. On Gemma they score \resGemBce, \resGemWithin{} and \resGemCross{}. L6 improves F1 over L1 in both comparisons, yet $R$ increases from \resMathBceR\% to \resMathCrossR\% and from \resGemBceR\% to \resGemCrossR\%, respectively.
+L4 lowers T1 on all backbones (Appendix~\ref{app:runs}). Figure~\ref{fig:family} separates changes in Exact from changes in clean acceptance. The math model gains in Exact despite accepting fewer clean solutions. Gemma gains more in clean acceptance than in Exact. On the math model, L1, L4 and L6 score \resMathBce, \resMathWithin{} and \resMathCross{}. On Gemma they score \resGemBce, \resGemWithin{} and \resGemCross{}. L6 improves F1 over L1 in both comparisons, yet $R$ increases from \resMathBceR\% to \resMathCrossR\% and from \resGemBceR\% to \resGemCrossR\%, respectively.
 
 \section{Discussion}
 \paragraph{What could reduce the remaining dispersion?}

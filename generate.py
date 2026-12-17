@@ -199,7 +199,11 @@ for wave, entries in future.items():
         lines = []
         for name, x in entries:
             assert re.fullmatch(r"[\w.-]+", name)
-            lines.append(r"\par\noindent\textnormal{" + name.replace("_", r"\_\allowbreak{}") + r"}\par")
+            lines.append(
+                r"\par\noindent\textnormal{"
+                + name.replace("_", r"\_\allowbreak{}")
+                + r"}\par"
+            )
             for ds, m in x["datasets"].items():
                 assert re.fullmatch(r"[\w.-]+", ds)
                 lines.append(
@@ -274,6 +278,9 @@ nums["Lambda"], nums["WithinWeight"] = sorted(
 nums["Cap"] = re.search(r"pw_val = min\((\d+)", loss)[1]
 nums["Target"] = re.search(r"ge (\d+)", Path("data/target.txt").read_text())[1]
 nums["Budget"] = r[0][0].strip("%")
+gaps = [run(6, s)[F] - run(1, s)[F] for s in seeds]
+nums["MinGain"], nums["MaxGain"] = min(gaps), max(gaps)
+nums["EndGain"] = run(6, n=max(sizes))[F] - run(1, n=max(sizes))[F]
 nums["RawOne"], nums["RawSix"], nums["AnySix"] = [
     run(l)[k]
     for l, k in [
@@ -309,67 +316,6 @@ def box(x, y, w, h, col):
     c.setFillColor(HexColor(col))
     c.rect(x, y, w, h, fill=1, stroke=0)
 
-
-c = chart("decomposition", 300, 162)
-for j, (k, col) in enumerate(
-    zip(("T1  ordering", "T2  dispersion", "T3  cutoff"), (blue, red, gold))
-):
-    box(6 + j * 102, 148, 8, 8, col)
-    txt(18 + j * 102, 148, k)
-for l in losses:
-    y = 142 - l * 20
-    txt(5, y + 3, "L" + str(l))
-    x = 26
-    for k, col in zip((I, D, T), (blue, red, gold)):
-        w = avg(l, k) * 4.4
-        box(x, y, w, 14, col)
-        if w > 22:
-            txt(
-                x + w / 2, y + 3, avg(l, k), "#FFFFFF" if col != gold else ink, "mid", 9
-            )
-        x += w
-    txt(x + 4, y + 3, 100 - avg(l, E))
-txt(26, 4, "Missed first errors (% of erroneous solutions)")
-c.save()
-for name in ["scaling", "families"]:
-    scale = name == "scaling"
-    c = chart(name, 320, 186)
-    series = [1, 6] if scale else [1, 4, 6]
-    for j, l in enumerate(series):
-        col = {1: blue, 4: red, 6: "#007660"}[l]
-        box(47 + 93 * j, 171, 12, 4, col)
-        txt(63 + 93 * j, 169, {1: "L1 BCE", 4: "L4 within", 6: "L6 cross"}[l])
-    for i, k in enumerate([F, R]):
-        x = 24 + i * 161
-        txt(x, 148, ["SolF1", "T2/Feas (%)"][i], size=11)
-        low = [55, 25][i] if scale else [45, 25][i]
-
-        def height(v):
-            return 23 + (v - low) * (6 if scale else 4.8)
-
-        for v in range(low, low + (16 if scale else 21), 5):
-            y = height(v)
-            txt(x - 4, y - 3, v, ink, "right", 9)
-            box(x, y, 128, 0.5, "#BACAD0")
-        for j, l in enumerate(series):
-            col = {1: blue, 4: red, 6: "#007660"}[l]
-            prev = None
-            for h, a in enumerate(sizes if scale else "QMG"):
-                xx = x + 18 + 46 * h
-                if j == 0:
-                    txt(xx, 7, str(a), ink, "mid", 9)
-                yy = height((run(l, n=a) if scale else run(l, b=a))[k])
-                if scale:
-                    c.setStrokeColor(HexColor(col))
-                    c.setLineWidth(1.6)
-                    if prev:
-                        c.setDash([4, 2] if j == 0 else [])
-                        c.line(*prev, xx, yy)
-                    prev = xx, yy
-                    box(xx - 3, yy - 3, 6, 6, col)
-                else:
-                    box(xx - 13 + 10 * j, yy - 3, 7, 7, col)
-    c.save()
 
 # Selected traces. Subtract each run's dev cutoff to align the decision boundary.
 pair = json.loads(Path("data/example.json").read_text())
@@ -425,23 +371,41 @@ txt(472, 221, "First alarm")
 stroke(2, 211, 527, 211, ink, 0.9)
 stroke(2, 97, 527, 97, "#C8D0DA", 0.65)
 txt(4, 195, "Worked examples", muted, size=11.5)
-for j, (topic, given, wrong, fix) in enumerate([
-    ("Logarithms", "Let y = log|10| x.  Then log|x| (1/100) = −2/y.",
-     "2y − log|x| (1/100) = 2y + 2y", "2y + 2/y"),
-    ("Ellipse", "Center (−1, 0), semiaxes 7 and 5.",
-     "Foci at (−1, 0) and (6, 0)", "Foci at (−1 ± 2√6, 0)"),
-]):
+for j, (topic, given, wrong, fix) in enumerate(
+    [
+        (
+            "Logarithms",
+            "Let y = log|10| x.  Then log|x| (1/100) = −2/y.",
+            "2y − log|x| (1/100) = 2y + 2y",
+            "2y + 2/y",
+        ),
+        (
+            "Ellipse",
+            "Center (−1, 0), semiaxes 7 and 5.",
+            "Foci at (−1, 0) and (6, 0)",
+            "Foci at (−1 ± 2√6, 0)",
+        ),
+    ]
+):
     y = 174 - j * 94
     txt(4, y, "AB"[j] + "    " + topic, ink, size=12)
     txt(234, y, labels[j]["id"].upper(), muted, "right", 9)
-    formula(4, y-18, given)
-    box(3, y-42, 232, 18, "#FDE8B3")
-    txt(8, y-36, "Step 2", ink, size=10)
-    formula(55, y-36, wrong)
-    txt(8, y-56, "Fix", pine, size=10)
-    formula(55, y-56, fix, pine)
-    txt(4, y-72, ["The reciprocal disappears.", "The distance sum is correct (2 × 7 = 14)."][j], muted)
-for l, left, heading in [(4, 271, "L4   Within solution"), (6, 414, "L6   Across solutions")]:
+    formula(4, y - 18, given)
+    box(3, y - 42, 232, 18, "#FDE8B3")
+    txt(8, y - 36, "Step 2", ink, size=10)
+    formula(55, y - 36, wrong)
+    txt(8, y - 56, "Fix", pine, size=10)
+    formula(55, y - 56, fix, pine)
+    txt(
+        4,
+        y - 72,
+        ["The reciprocal disappears.", "The distance sum is correct (2 × 7 = 14)."][j],
+        muted,
+    )
+for l, left, heading in [
+    (4, 271, "L4   Within solution"),
+    (6, 414, "L6   Across solutions"),
+]:
     rows = pair[str(l)]["examples"]
     threshold = run(l)["threshold"]
     txt(left + 48, 195, heading, ink, "mid", 11.5)
@@ -453,26 +417,176 @@ for l, left, heading in [(4, 271, "L4   Within solution"), (6, 414, "L6   Across
         assert alarm == ({4: [4, 1], 6: [2, 2]}[l][j])
         assert -8 < min(scores) and max(scores) < 12
         color = pine if alarm == gold_step else rust
-        outcome = "Correct" if alarm == gold_step else "Early" if alarm < gold_step else "Late"
+        outcome = (
+            "Correct"
+            if alarm == gold_step
+            else "Early"
+            if alarm < gold_step
+            else "Late"
+        )
         base = 135 - 94 * j
         xs = [left + k * 32 for k in range(4)]
         ys = [base + v * 2.55 for v in scores]
         assert row["solution_id"].endswith(labels[j]["id"])
         assert gold_step == labels[j]["label"] + 1
         txt(left + 48, base + 38, f"{outcome} at step {alarm}", color, "mid", 11)
-        box(xs[gold_step-1] - 10, base-31, 20, 63, "#FDE8B3")
-        stroke(left-11, base, left+107, base, muted, 1, (3, 2))
+        box(xs[gold_step - 1] - 10, base - 31, 20, 63, "#FDE8B3")
+        stroke(left - 11, base, left + 107, base, muted, 1, (3, 2))
         for k in range(1, len(xs)):
             active = k < alarm
-            stroke(xs[k-1], ys[k-1], xs[k], ys[k], color if active else light,
-                   2.1 if active else 1.2)
+            stroke(
+                xs[k - 1],
+                ys[k - 1],
+                xs[k],
+                ys[k],
+                color if active else light,
+                2.1 if active else 1.2,
+            )
         for k, (x, y) in enumerate(zip(xs, ys), 1):
             if k == alarm:
                 stop_marker(x, y, color)
             else:
                 point(x, y, 2.7 if k < alarm else 2.2, color if k < alarm else light)
-            txt(x, base-29, k, ink if k == gold_step else muted, "mid", 10)
+            txt(x, base - 29, k, ink if k == gold_step else muted, "mid", 10)
 c.save()
-write("pilot-example", "In a separate ProcessBench pilot, solution F1 was "
-      + fmt(pair["4"]["pilot2a_processbench_f1"]) + " for the within-solution loss and "
-      + fmt(pair["6"]["pilot2a_processbench_f1"]) + " for the cross-solution loss.")
+write(
+    "pilot-example",
+    "In a separate ProcessBench pilot, solution F1 was "
+    + fmt(pair["4"]["pilot2a_processbench_f1"])
+    + " for the within-solution loss and "
+    + fmt(pair["6"]["pilot2a_processbench_f1"])
+    + " for the cross-solution loss.",
+)
+
+# Use the same scale for the two additive decompositions.
+grid = "#D8E0E6"
+slate = "#4B617B"
+
+
+def signed(value):
+    return f"{value:+.1f}".replace("-", "−")
+
+
+c = chart("decomposition", 530, 177)
+for left, loss, title in [
+    (0, 4, "L4    Within-solution margin"),
+    (278, 6, "L6    Cross-solution margin"),
+]:
+    parts = [avg(1, k) - avg(loss, k) for k in (I, D, T)]
+    net = avg(loss, E) - avg(1, E)
+    assert abs(sum(parts) - net) < 1e-8
+    txt(left + 2, 163, title, size=12)
+    txt(left + 2, 146, "Change in Exact relative to BCE (points)", muted)
+    y0 = 61
+    stroke(left + 2, y0, left + 250, y0, muted, 0.8)
+    txt(left + 2, y0 + 4, "0", muted, size=9)
+    total = 0
+    for j, (name, value) in enumerate(
+        zip(("Ordering", "Dispersion", "Cutoff", "Exact"), [*parts, net])
+    ):
+        x = left + 37 + j * 61
+        start = y0 if j == 3 else y0 + total * 7.9
+        end = start + value * 7.9
+        color = pine if value > 0 else rust
+        if j < 3:
+            stroke(x + 17, end, x + 44, end, muted, 0.85, (2, 2))
+            total += value
+        box(x - 17, min(start, end), 34, abs(end - start), color if j < 3 else ink)
+        txt(
+            x,
+            max(start, end) + 5
+            if j in (0, 1) or (j == 3 and net > 0)
+            else min(start, end) - 12,
+            signed(value),
+            color if j < 3 else ink,
+            "mid",
+            11,
+        )
+        txt(x, 5, name, ink, "mid", 10)
+stroke(265, 2, 265, 174, grid, 0.7)
+c.save()
+
+# Connect only matched seeds. Labels are placed on the outside of each line.
+c = chart("scaling", 530, 185)
+for offset, k, title, low in [(0, F, "Solution F1", 55), (278, R, "T2/Feas (%)", 28)]:
+    txt(offset + 3, 170, title, size=12)
+    txt(
+        offset + 248,
+        170,
+        "Higher is better" if k == F else "Lower is better",
+        muted,
+        "right",
+    )
+    xs = [offset + 33, offset + 125, offset + 217]
+    for x, n in zip(xs, sizes):
+        stroke(x, 32, x, 150, grid, 0.65)
+        txt(x, 16, f"{n:,}", muted, "mid")
+    txt(offset + 125, 2, "Training solutions", muted, "mid")
+    for loss, col in [(1, slate), (6, pine)]:
+        values = [run(loss, n=n)[k] for n in sizes]
+        ys = [39 + 7 * (v - low) for v in values]
+        for i in range(2):
+            stroke(
+                xs[i],
+                ys[i],
+                xs[i + 1],
+                ys[i + 1],
+                col,
+                1.6 if loss == 1 else 2.3,
+                (4, 3) if loss == 1 else (),
+            )
+        for i, (x, y, v) in enumerate(zip(xs, ys, values)):
+            if loss == 1:
+                box(x - 3.1, y - 3.1, 6.2, 6.2, col)
+            else:
+                point(x, y, 4, col)
+                point(x, y, 2, "#FFFFFF")
+            above = v > run(7 - loss, n=sizes[i])[k]
+            txt(
+                x,
+                y + (8 if above else -15),
+                ("L%d   " % loss if i == 0 else "") + fmt(v),
+                col,
+                "mid",
+                11,
+            )
+stroke(265, 2, 265, 182, grid, 0.7)
+c.save()
+
+# Each row answers whether the same model improved relative to its BCE control.
+c = chart("families", 530, 155)
+txt(2, 141, "Change from BCE to cross-solution training", size=12)
+txt(527, 141, "L6 minus L1, in points", muted, "right")
+for i, (k, title) in enumerate(
+    [(E, "Exact"), (C, "CleanAcc"), (F, "Solution F1"), (R, "T2/Feas")]
+):
+    x = [132, 238, 343, 462][i]
+    txt(x + 15, 115, title, ink, "mid", 11)
+    txt(
+        x + 15,
+        101,
+        "Lower is better" if k == R else "Higher is better",
+        muted,
+        "mid",
+        9,
+    )
+    stroke(x, 6, x, 90, muted, 0.7)
+    for j, (family, name) in enumerate(
+        zip("QMG", ("Qwen3.5-4B", "Qwen2.5-Math-7B", "Gemma-3-4B"))
+    ):
+        y = 78 - j * 30
+        if not i:
+            txt(2, y - 3, name, ink, size=10)
+        delta = run(6, b=family)[k] - run(1, b=family)[k]
+        col = pine if (delta > 0) == (k != R) else rust
+        end = x + delta * 2.3
+        box(min(x, end), y - 4.5, abs(end - x), 9, col)
+        txt(
+            end + (4 if delta > 0 else -4),
+            y - 3.5,
+            signed(delta),
+            col,
+            "left" if delta > 0 else "right",
+            10,
+        )
+c.save()
