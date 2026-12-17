@@ -40,4 +40,4 @@ Place complete metrics.json files under data/waveD_*/ or data/waveC2_*/ using th
 
 ## Figure 1
 
-data/example.json stores the two matched MATH traces from preds_processbench_full_test.jsonl in the named runs. We selected this pair to illustrate the change in interval overlap. The figure uses raw scores and rounds only the labels. The separate pilot F1 values come from results_l4_pilots/pilot2a/runs/qwen35_4b_{within_margin,cross_margin}/pilot2a_metrics.json under datasets.processbench.sol_f1.
+data/example.json stores the two matched MATH traces from preds_processbench_full_test.jsonl in the named runs. We selected this pair to illustrate the change in interval overlap. Each point is a raw score minus the model-specific development cutoff. The ring marks the first strictly positive difference. The panels share the same vertical scale. Rebuild the optional PNG preview with pdftoppm -singlefile -scale-to 1500 -png figures/shared-cutoff.pdf figures/shared-cutoff. The separate pilot F1 values come from results_l4_pilots/pilot2a/runs/qwen35_4b_{within_margin,cross_margin}/pilot2a_metrics.json under datasets.processbench.sol_f1.

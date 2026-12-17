@@ -371,48 +371,75 @@ for name in ["scaling", "families"]:
                     box(xx - 13 + 10 * j, yy - 3, 7, 7, col)
     c.save()
 
-# Matched examples selected for illustration. Each segment is [step 1, step 2).
+# Selected traces. Subtract each run's dev cutoff to align the decision boundary.
 pair = json.loads(Path("data/example.json").read_text())
 assert [r["solution_id"] for r in pair["4"]["examples"]] == [
     r["solution_id"] for r in pair["6"]["examples"]
 ]
-c = chart("shared-cutoff", 300, 192)
-teal = "#08766C"
-txt(150, 178, "Both solutions first go wrong at step 2", ink, "mid", 13)
-txt(150, 163, "Each bar shows the cutoffs that find that step.", ink, "mid", 10)
+c = chart("shared-cutoff", 300, 239)
+muted, light = "#52647A", "#B6C1CB"
+rust, pine = "#B5421B", "#006F6B"
 
-def xpos(score):
-    return 146 + 12 * score
 
-for l, title, color, y in [
-    (4, "Within each solution", red, 139),
-    (6, "Across solutions", teal, 58),
-]:
+def stroke(x, y, end_x, end_y, color, width=1, dash=()):
+    c.setStrokeColor(HexColor(color))
+    c.setLineWidth(width)
+    c.setDash(list(dash))
+    c.line(x, y, end_x, end_y)
+
+
+def point(x, y, radius, color):
+    c.setFillColor(HexColor(color))
+    c.circle(x, y, radius, fill=1, stroke=0)
+
+
+def stop_marker(x, y, color):
+    point(x, y, 6.4, "#FFFFFF")
+    point(x, y, 5.6, color)
+    point(x, y, 2.2, "#FFFFFF")
+
+
+txt(2, 226, "Where does the verifier stop?", ink, size=14)
+box(3, 203, 10, 11, "#FCE4A8")
+txt(18, 205, "First error", ink, size=10)
+stroke(93, 209, 111, 209, muted, 1.1, (3, 2))
+txt(116, 205, "Dev cutoff", ink, size=10)
+stop_marker(205, 209, ink)
+txt(216, 205, "First alarm", ink, size=10)
+stroke(2, 196, 298, 196, ink, 0.8)
+stroke(164, 191, 164, 5, "#D4DAE2", 0.7)
+for l, left, heading in [(4, 46, "L4   Within solution"), (6, 184, "L6   Across solutions")]:
     rows = pair[str(l)]["examples"]
-    t = run(l)["threshold"]
-    assert all(r["first_error_step"] == 2 for r in rows)
-    (a, b), (d, e) = [r["step_scores"][:2] for r in rows]
-    assert (a < b < t < d < e) if l == 4 else (max(a, d) < t < min(b, e))
-    txt(6, y, f"L{l}   {title}", ink, size=11)
-    txt(294, y, "No shared cutoff" if l == 4 else "One cutoff works", color, "right", 11)
-    if l == 6:
-        box(xpos(max(a,d)), y-48, xpos(min(b,e))-xpos(max(a,d)), 38, "#D8F1EA")
-    for j, (label, u, v) in enumerate([("A", a, b), ("B", d, e)]):
-        h = y - 18 - j * 22
-        txt(10, h-4, label, ink, size=11)
-        box(28, h-.4, xpos(u)-54, .8, "#C7D1DB")
-        box(xpos(v)+26, h-.4, 266-xpos(v), .8, "#C7D1DB")
-        box(xpos(u), h-3, xpos(v)-xpos(u), 6, color)
-        txt(xpos(u)-6, h-3.5, u, ink, "right")
-        txt(xpos(v)+6, h-3.5, v)
-    if l == 6:
-        c.setStrokeColor(HexColor(ink))
-        c.setDash([3, 2])
-        c.setLineWidth(1.3)
-        c.line(xpos(t), y-8, xpos(t), y-49)
-        txt(xpos(t), 1, "dev cutoff", ink, "mid", 9)
-    else:
-        box(6, 80, 288, .6, "#CBD6DF")
+    threshold = run(l)["threshold"]
+    txt(left + 48, 181, heading, ink, "mid", 11.5)
+    for j, row in enumerate(rows):
+        scores = [v - threshold for v in row["step_scores"]]
+        gold_step = row["first_error_step"]
+        alarm = next(k for k, v in enumerate(scores, 1) if v > 0)
+        assert gold_step == 2 and len(scores) == 4
+        assert alarm == ({4: [4, 1], 6: [2, 2]}[l][j])
+        assert -8 < min(scores) and max(scores) < 12
+        color = pine if alarm == gold_step else rust
+        outcome = "Correct" if alarm == gold_step else "Early" if alarm < gold_step else "Late"
+        base = 123 - 88 * j
+        xs = [left + k * 32 for k in range(4)]
+        ys = [base + v * 2.55 for v in scores]
+        if l == 4:
+            txt(2, base + 8, "Trace", muted, size=9)
+            txt(13, base - 8, "AB"[j], ink, "mid", 15)
+        txt(left + 48, base + 38, f"{outcome} at step {alarm}", color, "mid", 11)
+        box(xs[gold_step-1] - 10, base-31, 20, 63, "#FDE8B3")
+        stroke(left-11, base, left+107, base, muted, 1, (3, 2))
+        for k in range(1, len(xs)):
+            active = k < alarm
+            stroke(xs[k-1], ys[k-1], xs[k], ys[k], color if active else light,
+                   2.1 if active else 1.2)
+        for k, (x, y) in enumerate(zip(xs, ys), 1):
+            if k == alarm:
+                stop_marker(x, y, color)
+            else:
+                point(x, y, 2.7 if k < alarm else 2.2, color if k < alarm else light)
+            txt(x, base-29, k, ink if k == gold_step else muted, "mid", 10)
 c.save()
 write("pilot-example", "In a separate ProcessBench pilot, solution F1 was "
       + fmt(pair["4"]["pilot2a_processbench_f1"]) + " for the within-solution loss and "
