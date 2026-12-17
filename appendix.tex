@@ -1,0 +1,49 @@
+\section{Training and evaluation details}
+\label{app:train}
+\paragraph{Data.}
+The builder takes the selected PRM800K phase-two completion, falls back to a human completion and then prefers a negatively rated candidate if no selection exists. It stops at the first negative rating. It excludes normalized problem keys from the supplied evaluation files and ProcessBench. It samples nested training sets with a target ratio of four erroneous solutions per clean solution. The largest split can reuse problems to fill the quota. $N$ counts solutions throughout.
+
+\paragraph{Classifier.}
+Each input contains the problem and numbered steps. A linear head reads the hidden state at each step separator. The trainer uses a bfloat16 backbone, low-rank adapters on attention and feed-forward projections, trainable embeddings and a full-precision head. Run metadata record \resEpochs{} epochs, learning rate \resRate{} and batches of \resBatch{} solutions for Q and G or \resMathBatch{} for M. The trainer uses AdamW, gradient clipping and cosine decay.
+
+The following are source defaults. The run summaries do not record command-line overrides for these settings. Adapter rank is \resRank, maximum length is \resLength{} tokens and the bootstrap uses \resDraws{} draws by default. Training skips examples whose first error falls beyond the scored steps. At evaluation, the trainer repeats the last score for missing steps and uses the last available token if no separator survives. This can introduce ties.
+
+\paragraph{Loss details.}
+The margin defaults to $\gamma=\resMargin$ and the smooth maximum uses $\tau=\resTau$. L2 clips the negative-to-positive ratio to $[1,\resCap]$ with a denominator of at least one. L3, L5 and L6 use $\lambda=\resLambda$ for BCE. L4 uses \resWithinWeight. If no eligible pairs exist, L3 and L4 return BCE and L5 and L6 retain scaled BCE. L4 therefore changes both the pairs and the weight relative to L6.
+
+\paragraph{Decomposing T3.}
+Let $B_F$ denote Exact at the test SolF1 optimum, used only for diagnosis. Then
+\begin{align*}
+ \mathrm{CleanTO}&=\best-B_F,\\
+ \mathrm{CalErr}&=B_F-\exact(t),\\
+ T3&=\mathrm{CleanTO}+\mathrm{CalErr}.
+\end{align*}
+CalErr can be negative because the test F1 optimum may sacrifice Exact to accept more clean solutions. Step AUROC gives ties half credit and excludes post-error steps.
+
+\section{Pilot controls}
+\label{app:pilot}
+\begin{center}
+\small\input{tables/pilot}
+
+\medskip
+\input{tables/router}
+\end{center}
+The first panel uses the Qwen3.5-9B written pilot. FPR is the percentage of valid alternative solutions flagged. The second panel uses a nominal \resBudget\% gate. Calls and tokens are percentages of full written replay. Recall measures selection of the first error before stopping. The replay lacks asymmetric confirmation scores.
+
+For context, P1 (PDF version, Table~14) reports $R$ of \resWrittenPr\% on PRM800K and \resWrittenPb\% on ProcessBench for Qwen3.5-9B Written among solutions with $e_i\geq2$. That restriction changes the denominator. We exclude these values from the scaling curves.
+
+\section{Run-level results}
+\label{app:runs}
+Run labels give backbone, training size, loss and seed. Q denotes Qwen3.5-4B, M denotes Qwen2.5-Math-7B-Instruct and G denotes Gemma-3-4b-it. The two CI columns follow F1 and $R$, respectively. TO and Cal denote CleanTO and CalErr. All rates use percentages. Rounding can affect sums.
+
+On \resRaw{} right-answer/wrong-process (RAWP) solutions, Q at $N=\resMidN$ and seed \resSeed{} improves Exact from \resRawOne\% with L1 to \resRawSix\% with L6. L6 flags some step in \resAnySix\% of these solutions. The gap measures how often an alarm points to the wrong step.
+\newcommand{\ledger}[2]{%
+\begin{table*}[p]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\resizebox{0.94\textwidth}{!}{\input{tables/#1}}
+\caption{#2}\label{tab:#1}
+\end{table*}}
+\ledger{processbench_full}{Full ProcessBench. Brackets show 95\% problem-cluster intervals with development refitting.}
+\ledger{subsets}{Full ProcessBench by subset at the same global cutoff. Cells give F1 / Exact / CleanAcc. The last two columns give RAWP first-error accuracy and detection of any error.}
+\ledger{prm800k}{Held-out PRM800K. Columns and intervals follow Table~\ref{tab:processbench_full}.}
+\ledger{processbench}{Smaller ProcessBench evaluation. Columns and intervals follow Table~\ref{tab:processbench_full}.}

@@ -1,0 +1,39 @@
+# Training a Step Classifier to Find the First Math Error
+
+ACL review draft. In Overleaf set main.tex as the root. All generated inputs are tracked. The ACL files and four bibliography entries come from P1 commit 23be637. The source text and PDF of P1 have different titles. The bibliography follows the text. The historical comparison uses the PDF's Table 14, restricted to later errors.
+
+## Review path
+
+1. Start with [the claim matrix](CLAIM_EVIDENCE_MATRIX.md). Read the abstract in opening.tex and the argument in main.tex.
+2. Compare tables/losses.tex with tables/processbench_full.tex. Match seeds before comparing. Use tables/prm800k.tex to check the AUROC reversal. The smaller ProcessBench evaluation has its own ledger.
+3. Inspect appendix.tex and tables/subsets.tex for the answer-correct slice, training defaults and negative pilots. A change in the feasible population can change conditional dispersion.
+4. Check src/losses_6way.py for the actual pair weighting and src/metrics_p1.py for the threshold and interval definitions.
+
+## Rebuild from the frozen results
+
+Tested with Python 3.13 and Tectonic 0.17.0. Tectonic may download TeX packages on first use. Overleaf needs no Python.
+
+~~~sh
+python3.13 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+make verify
+make generate
+make pdf
+~~~
+
+Verification checks the input manifest, metric identities, run means, central comparisons, citations and result macros. It rejects literal decimal results and compares every table and vector PDF with a fresh temporary build. It cannot judge the wording of a claim or detect every swap of two valid macros. Source defaults are separate from recorded run settings. The paper PDF may include build timestamps.
+
+The original results_p2_scaleup/outputs archive supplies metrics.json. Only the training filename is retained in train_jsonl. The L4 pilots use the supplied decision reports. data/target.txt is a RESEARCH_PROGRAM.md excerpt. data/p1-table14.txt contains selected lines extracted with pdftotext -layout. snapshot.sha256 covers the initial inputs and source code. Do not refresh it without reviewing changes.
+
+Optional independent replay from the original archive, with no GPU required
+
+~~~sh
+python audit.py ../paper-brainstorm/results_p2_scaleup/outputs
+~~~
+
+This recomputes development cutoffs, point metrics, subsets and RAWP from the prediction files and checks dev/test problem separation within each evaluation. Bootstrap endpoints are read from the archive. The predictions, training corpora, exact launch overrides, checkpoints and GPU environment are outside this paper repository. This build reproduces the report from metrics. It does not establish bitwise training reproducibility.
+
+## New waves
+
+Place complete metrics.json files under data/waveD_*/ or data/waveC2_*/ using the existing datasets schema. Run make generate and make pdf. Each slot switches from pending to per-run results. Review comparisons before editing the narrative. New waves do not enter the initial means or frozen manifest automatically. To freeze a reviewed extension, append its input checksums to snapshot.sha256. Keep prediction files out of Git.

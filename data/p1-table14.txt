@@ -1,0 +1,5 @@
+                                                            All erroneous (N = 400): Tier-3 split                        e ≥ 2 only (PRM N = 353; PB N = 339)
+       Data   Verifier                     BestG         BF       Exact(t)    BestG − BF        BF − Exact(t)           Feas     T2    T2/Feas                  Exact
+       PRM    Qwen3.5-9B Written                64.25   64.25         64.00              0.00              +0.25     77.62     16.43     21.17                  60.91
+       PB     Qwen3.5-9B Written                73.50   73.50         73.00              0.00              +0.50     88.20     17.99     20.40                  70.21
+       Table 14: Tier 3 on all 400 erroneous test solutions per benchmark. BF is Exact at the test F1 optimum. The two

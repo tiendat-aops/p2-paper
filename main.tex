@@ -1,0 +1,149 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb}
+\usepackage[review]{acl}
+\usepackage{times,latexsym,booktabs,graphicx,microtype,xcolor,url}
+\usepackage[T1]{fontenc}
+\input{tables/values}
+\newcommand{\pending}[1]{\textcolor{blue}{Pending --- #1}}
+\newcommand{\sol}{\textnormal{@SolF1}}
+\newcommand{\exact}{\mathrm{Exact}}
+\newcommand{\feas}{\mathrm{Feas}}
+\newcommand{\best}{\mathrm{BestG}}
+\newcommand{\clean}{\mathrm{CleanAcc}}
+\input{opening}
+\begin{document}
+\maketitle
+\begin{abstract}
+\summarytext
+\end{abstract}
+
+\section{Introduction}
+A student makes a sign error halfway through a derivation. A verifier assigns that step the highest error score in the solution. It may still flag an earlier step if the threshold is low. Raising the threshold can fix this example and let an error in another solution pass. Which training objective helps a single threshold work across solutions?
+
+This question matters for process reward models (PRMs) that score each step of a mathematical solution. \citet{shi} find that classification often outperforms verdict generation on step-level area under the receiver operating characteristic curve (AUROC). A tutor faces a different decision. It must identify the first incorrect step or accept the whole solution. The companion study \citep[hereafter P1]{pfirst} measures how often a shared threshold fails even when each solution admits a successful threshold. It leaves open how much of this dispersion a training objective can remove.
+
+We test three predictions. If ordering within a solution is the main obstacle, separating the first error from the strongest earlier score should improve localization. If pooled step ranking suffices, a pairwise step loss should also select the best stopping rule. Finally, if the largest valid scores matter most, comparing first errors directly with those scores across solutions should help, especially when a batch includes clean solutions.
+
+We find that the last objective gives the highest mean solution F1. The gain has a different source than we expected. Compared with binary cross-entropy (BCE), the classifier accepts more clean solutions and orders more erroneous solutions correctly. The fraction of errors lost to dispersion changes little. This distinction affects how we interpret the remaining failures and which experiment should follow.
+
+\section{Problem and objectives}
+\subsection{One score per step, one cutoff}
+Let $z_j$ denote the error logit at step $j$. The classifier scores all steps in one forward pass. We return the first $j$ with $z_j>t$, or accept the solution if there is no crossing. For erroneous solution $i$ with first error $e_i$, write
+\[
+ u_i=\max_{j<e_i}z_{ij},\qquad v_i=z_{i e_i}.
+\]
+An empty maximum is $-\infty$. Exact localization requires $u_i\leq t<v_i$. Thus $v_i>u_i$ makes a solution feasible, even if its interval misses the chosen cutoff.
+
+On erroneous solutions, $\exact(t)$ is the percentage of intervals covering $t$, $\feas$ is the percentage with positive width, and $\best=\max_t\exact(t)$ is an oracle diagnostic. Following P1, we define
+\begin{align*}
+ T1 &= 100\%-\feas,\\
+ T2 &= \feas-\best,\\
+ T3 &= \best-\exact(t).
+\end{align*}
+Hence $\exact(t)+T1+T2+T3=100\%$. We report $R=100\,T2/\feas$ as the percentage of feasible solutions lost to dispersion. Its denominator can change with the model.
+
+For clean solution $k$, let $c_k=\max_j z_{kj}$. The percentage with $c_k\leq t$ is $\clean(t)$. SolF1 is the harmonic mean of $\exact(t)$ and $\clean(t)$. At $\sol$, we select the midpoint of the widest optimal development plateau, preferring bounded interior plateaus, then hold $t$ fixed on test. All reported F1 scores use this rule. We pool solutions before computing the two rates.
+
+\subsection{What each objective rewards}
+\paragraph{Pointwise losses.}
+We label each first error positive, all preceding steps and all clean steps negative, and omit later steps. L1 averages BCE over these steps. L2 upweights positives by the batch ratio of negatives to positives, clipped as described in Appendix~\ref{app:train}. Reweighting changes the cost of a missed step. Neither loss explicitly assigns extra weight to the largest valid logit, which can determine the decision for an entire solution.
+
+\paragraph{Pooled ranking.}
+Let $\ell(v,u)=\log(1+\exp(\gamma+u-v))$.
+L3 averages $\ell$ over all positive--negative step pairs in a batch and adds a BCE term. A long prefix contributes many comparisons. Adding easy negative steps below the current maximum can improve pooled AUROC while leaving every stopping interval unchanged.
+
+\paragraph{Within-solution ranking.}
+During training we smooth each nonempty maximum with
+\[S_\tau(z)=\tau\log\sum_j\exp(z_j/\tau).\]
+Write the resulting values as $\tilde u_i$ or $\tilde c_k$. L4 averages $\ell(v_i,\tilde u_i)$ for $e_i>1$ and adds BCE. The margin term is invariant to a separate additive shift of each solution. For example, take two copies of the same feasible interval and shift one by more than its width. Both remain feasible and the within-solution margins stay fixed, yet no threshold hits both. BCE partially constrains these shifts.
+
+\paragraph{Cross-problem extremal margin.}
+Let $P$ index erroneous solutions in the batch, $U=\{k\in P:e_k>1\}$ and $C$ index clean solutions. Define the multiset of pairs
+\begin{align*}
+ \mathcal A &= \{(v_i,\tilde u_k): i\in P,k\in U\},\\
+ \mathcal B &= \{(v_i,\tilde c_k): i\in P,k\in C\}.
+\end{align*}
+L5 uses $\mathcal A$, including the within-solution pairs. L6 uses $\mathcal S=\mathcal A\uplus\mathcal B$ and minimizes
+\[
+ L_6=\lambda L_1+
+ \frac{1}{|\mathcal S|}\sum_{(v,u)\in\mathcal S}\ell(v,u).
+\]
+Each pair has equal weight. The code pairs solutions by batch index without testing problem identity. A first-step error can supply $v_i$ even when it has no prefix.
+
+If every first-error score exceeds every valid maximum in the batch, any threshold between the largest maximum and smallest error score solves the batch. This sufficient condition motivates L6. Finite margins on sampled pairs provide no such guarantee on held-out problems.
+
+\section{Experimental setup}
+Across \resCount{} runs on Jetstream A100 GPUs, we train on PRM800K \citep{lightman2023letsverifystepstep} and evaluate on \resPrm{} held-out PRM800K solutions and \resFull{} ProcessBench solutions \citep{zheng2025processbenchidentifyingprocesserrors}. The latter set, called full PB below, excludes development problems and contains \resWrong{} erroneous and \resClean{} clean solutions. We also report a smaller PB evaluation separately. We do not add its count to the main cohorts.
+
+Wave A compares all objectives on Qwen3.5-4B at $N=\resMidN$ training solutions. L1, L3, L4 and L6 use seeds \resSeed, \resOther{} and \resLast. L2 and L5 use only \resSeed. Wave B varies $N$ at seed \resSeed. Wave C tests Qwen2.5-Math-7B-Instruct and Gemma-3-4b-it at that seed. The math instruction model is a backbone for a new classifier, distinct from a released PRM.
+
+We average metrics across seeds before rounding. For each run we report 95\% percentile intervals from problem-cluster bootstrap samples of development and test, refitting the threshold on each development draw. These intervals describe sampling uncertainty within a run. We make no significance claim for differences of means.
+
+\begin{table*}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\input{tables/losses}
+\caption{Wave A at $N=\resMidN$. Columns through AUC use full PB. PR denotes PRM800K. Clean is CleanAcc, AUC is valid-prefix step AUROC and $R$ is T2/Feas in percent. Each row averages the indicated number of runs.}
+\label{tab:loss}
+\end{table*}
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{figures/decomposition.pdf}
+\caption{Full PB misses in Wave A. The number at the right is the total miss rate. L4 has the smallest ordering loss, but its other losses exceed those of L1.}
+\label{fig:loss}
+\end{figure}
+
+\section{Wave A: Which loss helps stopping?}
+\paragraph{The within-solution ranking paradox.}
+Table~\ref{tab:loss} and Figure~\ref{fig:loss} show why ordering alone gives a misleading result. L4 reduces mean T1 from \resOneI\% to \resFourI\%. T2 rises from \resOneD\% to \resFourD\% and T3 from \resOneT\% to \resFourT\%. Together they more than offset the ordering gain. Exact falls from \resOneEx\% to \resFourEx\%. The mean F1 decline hides a reversal at seed \resSeed, where F1 rises from \resOneSeed{} to \resFourSeed{} as clean acceptance improves.
+
+\paragraph{Pooled ranking selects a different loss.}
+L3 exceeds L6 in mean step AUROC on full PB (\resThreeA{} versus \resSixA) and PRM800K (\resThreeAucPr{} versus \resSixAucPr). The F1 ordering reverses on both datasets. L6 leads by \resThreeGap{} points on full PB and scores \resSixPr{} versus \resThreePr{} on PRM800K. On full PB, L3 even has lower absolute T2. The choice depends on the decision the verifier must make.
+
+\paragraph{Where the gain comes from.}
+L6 scores \resFirst, \resSecond{} and \resThird{} on full PB in seed order. Its mean exceeds L1 by \resOneGap{} F1 points and L4 by \resFourGap{}. Compared with L1, CleanAcc increases from \resOneCl\% to \resSixCl\%, while Exact increases from \resOneEx\% to \resSixEx\%. T2 moves only from \resOneD\% to \resSixD\%. The relative reduction in mean $R$ is \resReduction\%, below the research plan target of \resTarget\%. On PRM800K, $R$ actually rises from \resOneRpr\% to \resSixRpr\%.
+
+\paragraph{Weighting and clean pairs.} At seed \resSeed, L2 improves F1 over L1 (\resTwoSeed{} versus \resOneSeed{}) while lowering Exact. This illustrates how giving more weight to positives during training can change the selected operating point.
+At seed \resSeed, L5 has lower T2 than L4 but loses \resFiveTseed{} points to T3. Adding clean pairs in L6 lowers T3 to \resSixTseed{} and raises F1 from \resFiveSeed{} to \resSixSeed{}. L5 still sees clean steps through BCE. Adding pairs also changes the relative weight of existing pairs. This single comparison supports testing the clean term across more seeds.
+
+\begin{figure}[t]
+\includegraphics[width=\linewidth]{figures/scaling.pdf}
+\caption{Wave B on full PB at seed \resSeed. Training sizes are equally spaced on a logarithmic axis. The middle points reuse Wave A at the same seed. Higher F1 and lower T2/Feas are better.}
+\label{fig:scale}
+\end{figure}
+\begin{figure}[t]
+\includegraphics[width=\linewidth]{figures/families.pdf}
+\caption{Full PB at $N=\resMidN$, seed \resSeed. Each group shows L1, L4 and L6 from left to right. Q, M and G denote Qwen3.5, Qwen2.5-Math and Gemma.}
+\label{fig:family}
+\end{figure}
+\section{Waves B and C: Data and backbones}
+\paragraph{More data does not give a steady gain.}
+Figure~\ref{fig:scale} compares matched runs. BCE scores \resSmall, \resOneSeed{} and \resOneEnd{} at $N=\resSmallN,\resMidN,\resBigN$. L6 peaks at the middle size and falls to \resSixEnd{} at the largest size. Its $R$ rises from \resMidQ\% to \resEndQ\% over that last increase. The math model reaches \resEndM\% at $N=\resBigN$. These endpoints leave substantial dispersion. The nonmonotone curves and single seed leave the asymptote unknown.
+
+\paragraph{F1 transfers more consistently than dispersion.}
+L4 lowers T1 on all backbones (Appendix~\ref{app:runs}). Figure~\ref{fig:family} shows how F1 varies. On the math model, L1, L4 and L6 score \resMathBce, \resMathWithin{} and \resMathCross{}. On Gemma they score \resGemBce, \resGemWithin{} and \resGemCross{}. L6 improves F1 over L1 in both comparisons, yet $R$ increases from \resMathBceR\% to \resMathCrossR\% and from \resGemBceR\% to \resGemCrossR\%, respectively.
+
+\paragraph{Extensions.}
+\input{tables/D}
+\input{tables/C2}
+
+\section{Discussion}
+\paragraph{Calibration-T2 and Compute-T2.}
+A strictly increasing transformation shared by all scores preserves interval overlap and therefore T2. Moving a common cutoff can change T3 alone. We use Calibration-T2 for dispersion that a solution-dependent correction could remove with the same information. Compute-T2 is a hypothesis about errors that require additional computation. The observed residual mixes possible causes, including label ambiguity, limited training and input truncation. A useful test would hold the backbone, labels and evaluation problems fixed, compare a learned offset with a written check, and vary the check budget. Distillation would test how much of the written signal a single pass can recover.
+
+\paragraph{Negative pilots.}
+In the Qwen3.5-9B prompt pilot, $R$ ranges from \resLow\% to \resHigh\%. Supplying a raw reference changes the false positive rate on valid alternative solutions from \resBare\% to \resRef\%. We see no increase on this slice. In a separate routing replay, recall at the matched nominal budget is \resMeta\% for the surface-feature router and \resGate\% for the raw PRM. Higher budgets yield higher recall. The pilot therefore identifies a budget-specific trade-off. Appendix~\ref{app:pilot} reports the controls.
+
+\section{Related work}
+Process supervision trains verifiers from step annotations \citep{lightman2023letsverifystepstep}. ProcessBench evaluates the first process error \citep{zheng2025processbenchidentifyingprocesserrors}. A correct final answer can conceal a faulty derivation \citep{zhang2025lessonsdevelopingprocessreward}. We separate flagging any step from finding the first error in that slice.
+
+\citet{anonoperatingpoints} study operating points and feasibility. P1 separates the loss from incompatible thresholds from the loss at a selected cutoff. We use this decomposition to compare objectives under a shared inference procedure. \citet{shi} compare classification and generation on separately scored steps. Our ranking reversal limits what step AUROC predicts about stopping. We do not rerun their architecture comparison.
+
+\section{Conclusion}
+Training against the strongest valid steps across solutions gives the best mean SolF1 among the replicated objectives. Its advantage over BCE comes with a large gain in clean acceptance and a modest change in conditional dispersion. A test of additional computation needs a matched intervention.
+
+\section*{Limitations}
+Only part of Wave A has repeated seeds. The training batches differ in size across backbones, which changes the available pairs. Increasing the training set also increases the number of updates. The same development protocol can produce unstable cutoffs, and the bootstrap intervals exclude variation from retraining. The feasible set changes across objectives, so a reduction in $R$ does not identify which examples were repaired. Written checks in P1 use different conditions and cannot establish a compute floor here.
+
+\bibliography{references}
+\appendix
+\input{appendix}
+\end{document}

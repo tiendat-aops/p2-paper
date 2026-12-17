@@ -1,0 +1,1 @@
+ - **GO:** `Cross-Problem Margin` cắt giảm $\ge 30\%$ `T2/Feas` so với `Pointwise BCE` trên ProcessBench/PRM800K, **
