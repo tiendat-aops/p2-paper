@@ -24,7 +24,14 @@ A process reward model (PRM) assigns a score to each step. One way to evaluate t
 
 The tutor must instead act on a sequence of scores. Suppose a student makes a sign error. Even if that error receives the highest score, an earlier valid step can trigger a false alarm. Raising the threshold may fix this solution while hiding a less obvious error in another. Across solutions, the largest score on a valid step can therefore matter more than the scores on many easy steps.
 
-We compare six training objectives that differ in which steps they emphasize. We first ask whether separating the first error from earlier steps in the same solution is sufficient. We then compare ranking all positive--negative pairs with ranking first errors against the highest-scoring valid steps across solutions. Including correct solutions in these comparisons lets us test how the classifier learns when to accept a complete derivation.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/shared-cutoff.pdf}
+\caption{Two selected ProcessBench solutions scored by Qwen3.5-4B at seed \resSeed{} and $N=\resMidN$. The shaded region contains cutoffs that work for both. The dashed line marks the development cutoff for L6.}
+\label{fig:example}
+\end{figure}
+
+Figure~\ref{fig:example} shows how the training objective can change which cutoffs work for the same pair of solutions. We compare six training objectives that differ in which steps they emphasize. We first ask whether separating the first error from earlier steps in the same solution is sufficient. We then compare ranking all positive--negative pairs with ranking first errors against the highest-scoring valid steps across solutions. Including correct solutions in these comparisons lets us test how the classifier learns when to accept a complete derivation.
 
 On Qwen3.5-4B, the objective that includes both kinds of solutions improves mean solution F1 by \resOneGap{} points over binary cross-entropy (BCE). The largest change is in the acceptance of correct solutions. On two other backbones, solution F1 also rises, even though a shared threshold misses a larger fraction of individually solvable cases. We examine these outcomes separately to identify what the training objective improves.
 

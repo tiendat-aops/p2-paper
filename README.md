@@ -37,3 +37,7 @@ This recomputes development cutoffs, point metrics, subsets and RAWP from the pr
 ## New waves
 
 Place complete metrics.json files under data/waveD_*/ or data/waveC2_*/ using the existing datasets schema. Run make generate and make pdf. Each slot switches from pending to per-run results. Review comparisons before editing the narrative. New waves do not enter the initial means or frozen manifest automatically. To freeze a reviewed extension, append its input checksums to snapshot.sha256. Keep prediction files out of Git.
+
+## Figure 1
+
+data/example.json stores the two matched MATH traces from preds_processbench_full_test.jsonl in the named runs. We selected this pair to illustrate the change in interval overlap. The figure uses raw scores and rounds only the labels. The separate pilot F1 values come from results_l4_pilots/pilot2a/runs/qwen35_4b_{within_margin,cross_margin}/pilot2a_metrics.json under datasets.processbench.sol_f1.

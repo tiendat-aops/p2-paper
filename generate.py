@@ -370,3 +370,50 @@ for name in ["scaling", "families"]:
                 else:
                     box(xx - 13 + 10 * j, yy - 3, 7, 7, col)
     c.save()
+
+# Matched examples selected for illustration. Each segment is [step 1, step 2).
+pair = json.loads(Path("data/example.json").read_text())
+assert [r["solution_id"] for r in pair["4"]["examples"]] == [
+    r["solution_id"] for r in pair["6"]["examples"]
+]
+c = chart("shared-cutoff", 300, 192)
+teal = "#08766C"
+txt(150, 178, "Both solutions first go wrong at step 2", ink, "mid", 13)
+txt(150, 163, "Each bar shows the cutoffs that find that step.", ink, "mid", 10)
+
+def xpos(score):
+    return 146 + 12 * score
+
+for l, title, color, y in [
+    (4, "Within each solution", red, 139),
+    (6, "Across solutions", teal, 58),
+]:
+    rows = pair[str(l)]["examples"]
+    t = run(l)["threshold"]
+    assert all(r["first_error_step"] == 2 for r in rows)
+    (a, b), (d, e) = [r["step_scores"][:2] for r in rows]
+    assert (a < b < t < d < e) if l == 4 else (max(a, d) < t < min(b, e))
+    txt(6, y, f"L{l}   {title}", ink, size=11)
+    txt(294, y, "No shared cutoff" if l == 4 else "One cutoff works", color, "right", 11)
+    if l == 6:
+        box(xpos(max(a,d)), y-48, xpos(min(b,e))-xpos(max(a,d)), 38, "#D8F1EA")
+    for j, (label, u, v) in enumerate([("A", a, b), ("B", d, e)]):
+        h = y - 18 - j * 22
+        txt(10, h-4, label, ink, size=11)
+        box(28, h-.4, xpos(u)-54, .8, "#C7D1DB")
+        box(xpos(v)+26, h-.4, 266-xpos(v), .8, "#C7D1DB")
+        box(xpos(u), h-3, xpos(v)-xpos(u), 6, color)
+        txt(xpos(u)-6, h-3.5, u, ink, "right")
+        txt(xpos(v)+6, h-3.5, v)
+    if l == 6:
+        c.setStrokeColor(HexColor(ink))
+        c.setDash([3, 2])
+        c.setLineWidth(1.3)
+        c.line(xpos(t), y-8, xpos(t), y-49)
+        txt(xpos(t), 1, "dev cutoff", ink, "mid", 9)
+    else:
+        box(6, 80, 288, .6, "#CBD6DF")
+c.save()
+write("pilot-example", "In a separate ProcessBench pilot, solution F1 was "
+      + fmt(pair["4"]["pilot2a_processbench_f1"]) + " for the within-solution loss and "
+      + fmt(pair["6"]["pilot2a_processbench_f1"]) + " for the cross-solution loss.")

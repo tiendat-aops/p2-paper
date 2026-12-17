@@ -1,0 +1,54 @@
+{
+  "4": {
+    "run": "waveA_qwen35_4b_n2000_L4_within_margin_s42",
+    "pilot2a_processbench_f1": 38.080495356037154,
+    "examples": [
+      {
+        "solution_id": "pb_full_math_math-47",
+        "first_error_step": 2,
+        "step_scores": [
+          -6.431467,
+          -2.215122,
+          -1.655919,
+          9.553819
+        ]
+      },
+      {
+        "solution_id": "pb_full_math_math-977",
+        "first_error_step": 2,
+        "step_scores": [
+          1.791229,
+          8.085763,
+          11.083946,
+          9.257254
+        ]
+      }
+    ]
+  },
+  "6": {
+    "run": "waveA_qwen35_4b_n2000_L6_cross_margin_s42",
+    "pilot2a_processbench_f1": 60.733067729083665,
+    "examples": [
+      {
+        "solution_id": "pb_full_math_math-47",
+        "first_error_step": 2,
+        "step_scores": [
+          -6.123259,
+          1.72967,
+          1.05835,
+          4.981765
+        ]
+      },
+      {
+        "solution_id": "pb_full_math_math-977",
+        "first_error_step": 2,
+        "step_scores": [
+          -1.667219,
+          7.198923,
+          6.246071,
+          4.455778
+        ]
+      }
+    ]
+  }
+}
