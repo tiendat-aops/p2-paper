@@ -13,4 +13,4 @@ Primary outcome is pooled SolF1 at a separately fitted development threshold. In
 |Do prompts or routing solve this? Limited pilot evidence.|pilot report excerpts, pilot table|raw reference vs baseline, matched nominal budget|Different cohorts. Higher budgets break the proposed recall ceiling.|
 |Can results extend to a teacher or larger model?|Wave D and C2 inputs|require matched controls|Report new rows descriptively until reviewed.|
 
-Data sources are data/wave*/metrics.json and the two pilot reports. P1 defines the diagnostic. SURVEY.md and RESEARCH_PROGRAM.md motivate hypotheses only. Review each direction again when changing the frozen snapshot.
+Data sources are data/wave*/metrics.json and the two pilot reports. Section 2 derives the diagnostic and cites the original decomposition. The written-check comparison is excluded because the cohorts and denominators differ. SURVEY.md and RESEARCH_PROGRAM.md motivate hypotheses only. Review each direction again when changing the frozen snapshot.

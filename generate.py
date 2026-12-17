@@ -274,11 +274,6 @@ nums["Lambda"], nums["WithinWeight"] = sorted(
 nums["Cap"] = re.search(r"pw_val = min\((\d+)", loss)[1]
 nums["Target"] = re.search(r"ge (\d+)", Path("data/target.txt").read_text())[1]
 nums["Budget"] = r[0][0].strip("%")
-nums["WrittenPr"], nums["WrittenPb"] = [
-    line.split()[-2]
-    for line in Path("data/p1-table14.txt").read_text().splitlines()
-    if "Qwen3.5-9B Written" in line
-]
 nums["RawOne"], nums["RawSix"], nums["AnySix"] = [
     run(l)[k]
     for l, k in [

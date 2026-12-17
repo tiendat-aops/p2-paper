@@ -30,7 +30,14 @@ CalErr can be negative because the test F1 optimum may sacrifice Exact to accept
 \end{center}
 The first panel uses the Qwen3.5-9B written pilot. FPR is the percentage of valid alternative solutions flagged. The second panel uses a nominal \resBudget\% gate. Calls and tokens are percentages of full written replay. Recall measures selection of the first error before stopping. The replay lacks asymmetric confirmation scores.
 
-For context, P1 (PDF version, Table~14) reports $R$ of \resWrittenPr\% on PRM800K and \resWrittenPb\% on ProcessBench for Qwen3.5-9B Written among solutions with $e_i\geq2$. That restriction changes the denominator. We exclude these values from the scaling curves.
+\section{Open experiments}
+A teacher that writes a check before scoring each step could provide richer training targets. To isolate the effect of those targets, we would compare students with and without distillation at fixed training size and backbone.
+
+\input{tables/D}
+
+A larger backbone offers a separate test of whether the ordering of training objectives changes with model capacity. This comparison requires matching training examples and batch sizes.
+
+\input{tables/C2}
 
 \section{Run-level results}
 \label{app:runs}
