@@ -1,0 +1,5 @@
+model,loss,seed,idx1,idx2,width1,width2,valid,invalid
+Gemma,L6_cross_margin,1337,916,976,51,52,-0.001385,0.033292
+Qwen,L6_cross_margin,42,1861,1920,61,62,0.008687,-0.016024
+Qwen,L3_pooled_step_auc,1337,1994,1926,63,63,0.088808,-0.003067
+Qwen,L3_pooled_step_auc,2026,1003,979,51,51,-0.03457,0.1005

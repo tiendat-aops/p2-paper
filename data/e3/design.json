@@ -1,0 +1,7 @@
+{
+  "PB_reference_halfwidth_pp": 6.406723749281834,
+  "control_pairs": 1600,
+  "control_worst_case_normal_halfwidth_pp": 4.9,
+  "primary_problems": 71,
+  "primary_solutions": 129
+}

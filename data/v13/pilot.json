@@ -1,0 +1,32 @@
+{
+  "n": 40,
+  "problems": 20,
+  "generators": {
+    "Qwen/Qwen3.5-9B": 16,
+    "Qwen/Qwen2.5-1.5B-Instruct": 10,
+    "Qwen/Qwen3.5-4B": 14
+  },
+  "disagree": 6,
+  "affected": 5,
+  "reviewA": 6,
+  "line": {
+    "agree": 34,
+    "pct": 85.0,
+    "kappa": 0.7909407665505226
+  },
+  "binary": {
+    "agree": 37,
+    "pct": 92.5,
+    "kappa": 0.849246231155779
+  },
+  "match0": {
+    "n": 20,
+    "clean": 0,
+    "error": 20
+  },
+  "match1": {
+    "n": 20,
+    "clean": 18,
+    "error": 2
+  }
+}

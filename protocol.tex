@@ -1,0 +1,34 @@
+We first test the objective at the default cutoff, then isolate pooling, and finally examine how it shifts stopping and local ranking across positions.
+
+\paragraph{Training.}
+We fine-tune Qwen3.5-4B, Gemma 3 4B-IT, and Qwen3.5-9B on \resTrain{} PRM800K solutions \citep{lightman2023letsverifystepstep} for \resUpdates{} updates of eight flawed and two clean solutions, updating LoRA adapters \citep{lora}, token embeddings, and a linear head on each step separator. Within each backbone and seed, we match initialization, data order, and schedule across losses, evaluate the final checkpoint, and compare losses within each backbone; see Appendix~\ref{app:train}.
+
+\paragraph{Prespecified comparison.}
+Before training the 4B models, we locked an unused PRM800K holdout of \resFlawed{} flawed and \resClean{} clean solutions to \resProblems{} problems, screened for exact and near-duplicate problem overlap in Appendix~\ref{app:train}. Our confirmatory test asked whether smooth max improves solution-weighted SolF1 over stepwise BCE at $t=0$ on both backbones, requiring each paired lower bound to exceed zero across all completed seeds.
+
+\begin{table*}[t]
+\centering\small
+\input{tables/v13/primary}
+\caption{Prespecified comparison on the internal PRM800K holdout at zero. Smooth max accepts more clean solutions but localizes fewer first errors on both backbones. Scores are percentages averaged across seeds. The paired intervals for the SolF1 differences include zero.}
+\label{tab:primary}
+\end{table*}
+
+\paragraph{Planned pooling control.}
+Stepwise BCE and smooth max differ in margin, group weighting, and pooling simultaneously. To isolate pooling, we trained mean with matching margin and group weights on both 4B models and extended all three losses to Qwen3.5-9B, giving \resSeeds{} paired seeds per setting, or \resRuns{} checkpoints with the prespecified runs; Appendix~\ref{app:decision} covers a separate ranking test.
+
+We reuse the internal holdout and a ProcessBench split \citep{zheng2025processbenchidentifyingprocesserrors} of \resPBFlawed{} flawed and \resPBClean{} clean solutions without normalized training or development matches. Planned before training mean after both datasets were examined, this control is exploratory. Alongside ordinary SolF1 at $t=0$ and at a frozen cutoff $t_d$ tuned on \resDev{} PRM800K development solutions, it used a balanced SolF1 at $t=0$ weighting error-position bands and clean-length groups equally.
+
+\paragraph{Exploratory calibration.}
+To compare Exact at matched clean acceptance, we fit quantiles of $C$ over five problem-level folds repeated \resRepeats{} times on at most \resCap{} clean problems per fit, weighting problems equally across their solutions within each class and subgroup.
+
+Sweeping all quantiles, we focus post hoc on the \resQuant{}th percentile, average the two verifiers' clean first-alarm rates across step one, steps two through five, and step six onward on calibration folds, and evaluate the sequential cutoffs of Section~\ref{sec:match} on held-out problems. To probe local discrimination, Appendix~\ref{app:train} defines step AUROC over pairs of first errors and valid steps matched by source subset, step index, and solution length, weighted equally across eligible pairs.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/v13/operating.pdf}
+\caption{Smooth max minus mean in Exact on held-out folds. Shading gives pointwise 95\% resampling ranges after refitting cutoffs. They do not give simultaneous coverage of the curve. We selected the marked \resQuant{}th percentile and the \resBandLo{}--\resBandHi{} range in Table~\ref{tab:curves} after examining the data.}
+\label{fig:curves}
+\end{figure*}
+
+\paragraph{Uncertainty.}
+Fixed-cutoff comparisons resample paired seeds and problem clusters over \resBootstrap{} draws, forming approximate intervals spanning the percentile and two-way Student-$t$ bounds in Appendix~\ref{app:decision}. Calibrated stopping and local ranking draw paired seeds and shared problem-level exponential weights \resRefits{} times, refitting cutoffs and band targets per draw. Pointwise 95\% ranges condition on the splits without adjusting for post hoc target or analysis selection.

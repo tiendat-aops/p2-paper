@@ -8,3 +8,7 @@ verify:
 pdf: verify
 	tectonic --keep-logs main.tex
 	! grep -Ei 'Overfull|undefined|multiply defined|There (was|were).*error|Illegal,' main.log main.blg
+
+.PHONY: acl
+acl: pdf
+	$(PYTHON) package_acl.py

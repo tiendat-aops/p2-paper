@@ -1,0 +1,51 @@
+\section{Why better localization need not imply better discrimination}
+\label{sec:theory}
+We now derive the positional trade-off under identical within-position ranking, show how the pooling rules in Section~\ref{sec:loss} can induce it, and formulate a post hoc calibration diagnostic.
+
+\subsection{Redistributing false alarms across positions}
+\label{sec:tradeoff}
+Consider two-step solutions and two classifiers. At position $j\in\{1,2\}$, each classifier applies a strictly increasing transformation to a shared score $X_j$ for valid and invalid steps alike, then applies one cutoff across positions. In original units, this compares $X_1,X_2$ against classifier-specific boundaries $c_1,c_2$.
+
+Let $b_j$ be the probability that a clean solution first alarms at step $j$, so $K=1-b_1-b_2$, and let $E_j$ be Exact given an error at step $j$.
+
+\paragraph{Proposition.}
+Suppose both classifiers have the same clean acceptance $0<K<1$. Assume finite boundaries and strictly positive continuous densities for the clean score pair, for $X_1$ on first-step errors, and for the score pair on second-step errors. If the second classifier has higher $b_1$, it has higher $E_1$ and lower $E_2$.
+
+\paragraph{Proof.}
+Increasing $b_1=\prob(X_1>c_1\mid\text{clean})$ requires lowering $c_1$. To keep the clean probability of $\{X_1\le c_1,X_2\le c_2\}$ fixed, $c_2$ must rise. The success region for first-step errors, $\{X_1>c_1\}$, expands, while the region for second-step errors, $\{X_1\le c_1,X_2>c_2\}$, shrinks. Positive density makes both changes strict. \hfill$\square$
+
+Let $d_j=E_j^{(2)}-E_j^{(1)}$ denote the change in localization accuracy at position $j$, so $d_1>0>d_2$ by the proposition, and let $\pi$ be the fraction of flawed test solutions failing at step one. Fixing the conditional distributions and cutoffs gives
+\begin{align}
+ \Delta E &= \pi d_1+(1-\pi)d_2, \nonumber\\
+ \Delta E>0 &\iff \pi>\pi^\star:=\frac{-d_2}{d_1-d_2}\in(0,1). \label{eq:mixture}
+\end{align}
+Thus the preferred classifier reverses across $\pi^\star$ with the error-position mixture alone, without requiring independence between $X_1$ and $X_2$.
+
+\subsection{How pooling can induce the trade-off}
+\label{sec:mechanism}
+Consider a classifier learning one offset $\theta_j$ per step, scoring valid steps $Z_j+\theta_j$ and invalid steps $Z_j+\theta_j+2$ with independent standard normal $Z_j$. Clean solutions have two steps; fraction $p=\resTrainPrior/100$ of flawed training solutions fail at step one and $1-p$ at step two. Both objectives yield identical within-position area under the receiver operating characteristic curve (AUROC) of $\Phi(\sqrt{2})$, where $\Phi$ is the standard normal cumulative distribution function.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/v13/mixture.pdf}
+\caption{Gaussian model trained with \resTrainPrior\% first-step errors. Varying only the test mixture reverses the sign of smooth max minus mean at \resQuant\% clean acceptance. The crossing describes this model alone.}
+\label{fig:toy}
+\end{figure}
+
+Omitting steps after a first-step error penalizes step one as valid with weight one on the $1-p$ second-step errors and weight $1/2$ per clean solution under mean pooling, whereas step two receives weight $1/2$ on each clean solution alone. Appendix~\ref{app:toy} shows that for $2h=1$, mean pooling has closed-form optimum $\theta_j=-1+\log(p_j/q_j)$ with $p_1=p$, $p_2=1-p$, $q_1=1-p+1/2$, and $q_2=1/2$, giving $\theta_2-\theta_1=\log\frac{p_2/q_2}{p_1/q_1}\approx\resToyMean{}$.
+
+Because $g_{\peak}$ and $g_{\avg}$ coincide on single-step prefixes, the two losses differ only on two-step clean solutions. At identical clean logits, monotonicity of the logistic function $\sigma$ ensures total valid gradient $\sigma(h+M_\tau)\ge\tfrac{1}{2}[\sigma(h+z_1)+\sigma(h+z_2)]$, while softmax weights concentrate more of that gradient onto the higher-scoring step; Appendix~\ref{app:toy} gives full derivatives. Numerically minimizing Equation~\ref{eq:anchor} narrows the smooth-max gap here to $\theta_2-\theta_1\approx\resToyPeak{}$. At \resQuant\% clean acceptance, smooth max changes first- and second-step localization by $+\resShiftOne{}$ and $-\resShiftLoss{}$ percentage points, and Figure~\ref{fig:toy} shows $\Delta E$ reversing sign at $\pi^\star\approx\resTipping\%$ first-step errors. This construction demonstrates one positional mechanism, whereas full LLMs can also alter within-position rankings.
+
+\subsection{Diagnosing positional shifts with calibration}
+\label{sec:match}
+Matching $b_1$ alongside $K$ forces both boundaries in the two-step model to coincide. On longer solutions, we use band-matched recalibration as a post hoc diagnostic to measure how much localization difference persists when verifiers share a target distribution of false alarms across position bands; this probes saved scores without establishing a causal decomposition of training gains.
+
+We partition consecutive positions into bands with common target $b_j$ for the fraction of all clean solutions first flagged in band $j$. Letting $w_j$ be the clean fraction surviving into band $j$, we set its cutoff to the $1-b_j/w_j$ weighted quantile of survivors' maximum band-$j$ score, remove solutions crossing it, and continue. Absent bands take $-\infty$; we require $0\le b_j<w_j$ and a finite empirical quantile, and strict crossing keeps ties among survivors.
+
+\paragraph{Invariance under recalibration.}
+If two sets of scores differ only by one strictly increasing transformation per band, matching to common feasible budgets on the same clean calibration examples gives identical decisions on new solutions when the same transformations apply at test time.
+
+\paragraph{Proof.}
+Use the empirical quantile that selects the first value reaching the target cumulative weight. A strictly increasing transformation preserves this value's rank and all ties. The first band therefore selects identical survivors. Induction gives identical survivors and transformed cutoffs in every subsequent band. Every step in the band undergoes the same transformation as its cutoff, so the first crossing is unchanged. \hfill$\square$
+
+The converse need not hold. Different scores can induce the same decisions near one cutoff. Furthermore, matching bands can leave differences between individual positions within a band.

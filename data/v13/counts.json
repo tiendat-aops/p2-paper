@@ -1,0 +1,9 @@
+{
+  "pb_clean": 1111,
+  "train": 2000,
+  "flawed": 1600,
+  "clean": 400,
+  "steps": 400,
+  "rank": 16,
+  "length": 2048
+}

@@ -1,4 +1,9 @@
+\newcommand{\resAllRuns}{52}
+\newcommand{\resAlpha}{10}
 \newcommand{\resAnySix}{87.5}
+\newcommand{\resBankExact}{21.7}
+\newcommand{\resBankSize}{256}
+\newcommand{\resBankWeight}{0.5}
 \newcommand{\resBare}{22.0}
 \newcommand{\resBaseBce}{57.0}
 \newcommand{\resBaseBceR}{35.6}
@@ -7,12 +12,19 @@
 \newcommand{\resBaseWithin}{58.3}
 \newcommand{\resBaseWithinR}{36.8}
 \newcommand{\resBatch}{8}
+\newcommand{\resBeta}{5}
 \newcommand{\resBigN}{8000}
 \newcommand{\resBudget}{25}
 \newcommand{\resCap}{20}
 \newcommand{\resClean}{1116}
 \newcommand{\resCount}{25}
+\newcommand{\resDevClean}{39}
+\newcommand{\resDevErr}{156}
 \newcommand{\resDraws}{1000}
+\newcommand{\resDualCap}{20}
+\newcommand{\resDualExact}{37.4}
+\newcommand{\resDualStep}{0.2}
+\newcommand{\resDualTemp}{0.5}
 \newcommand{\resEndGain}{0.3}
 \newcommand{\resEndM}{35.2}
 \newcommand{\resEndQ}{35.5}
@@ -35,6 +47,7 @@
 \newcommand{\resFiveSeed}{56.1}
 \newcommand{\resFiveT}{14.2}
 \newcommand{\resFiveTseed}{14.2}
+\newcommand{\resFollow}{21}
 \newcommand{\resFourA}{88.5}
 \newcommand{\resFourAucPr}{86.2}
 \newcommand{\resFourCl}{65.8}
@@ -61,6 +74,7 @@
 \newcommand{\resGemWithinR}{45.4}
 \newcommand{\resHigh}{33.1}
 \newcommand{\resLambda}{0.1}
+\newcommand{\resLargeBatch}{2}
 \newcommand{\resLast}{2026}
 \newcommand{\resLength}{2048}
 \newcommand{\resLow}{31.0}
@@ -77,6 +91,10 @@
 \newcommand{\resMidN}{2000}
 \newcommand{\resMidQ}{30.4}
 \newcommand{\resMinGain}{3.9}
+\newcommand{\resMinLarge}{32.3}
+\newcommand{\resMinNew}{29.4}
+\newcommand{\resMinOld}{29.4}
+\newcommand{\resMinPr}{27.4}
 \newcommand{\resOneA}{92.1}
 \newcommand{\resOneAucPr}{90.5}
 \newcommand{\resOneCl}{66.2}
@@ -102,6 +120,9 @@
 \newcommand{\resRawSix}{54.3}
 \newcommand{\resReduction}{6.8}
 \newcommand{\resRef}{19.0}
+\newcommand{\resRiskDraws}{1000}
+\newcommand{\resRiskGain}{7.2}
+\newcommand{\resRiskSix}{41.1}
 \newcommand{\resSecond}{69.1}
 \newcommand{\resSeed}{42}
 \newcommand{\resSixA}{93.0}
@@ -142,6 +163,7 @@
 \newcommand{\resThreeRpr}{31.9}
 \newcommand{\resThreeSeed}{63.0}
 \newcommand{\resThreeT}{4.6}
+\newcommand{\resTotal}{31}
 \newcommand{\resTwoA}{92.4}
 \newcommand{\resTwoAucPr}{90.1}
 \newcommand{\resTwoCl}{78.0}
@@ -158,5 +180,105 @@
 \newcommand{\resTwoRpr}{33.1}
 \newcommand{\resTwoSeed}{60.9}
 \newcommand{\resTwoT}{8.7}
+\newcommand{\resWarmup}{20}
 \newcommand{\resWithinWeight}{0.2}
 \newcommand{\resWrong}{2026}
+
+\newcommand{\resUpperGain}{$+2.11$ $[1.27, 2.92]$}
+
+\newcommand{\resJointChange}{$-0.49$ $[-1.42, 0.45]$}
+\newcommand{\resReplayDraws}{2,000}
+\newcommand{\resConstructionN}{100}
+
+\newcommand{\resExcluded}{14}
+
+\newcommand{\resMatchedRuns}{72}
+
+\newcommand{\resMRSize}{2532}
+
+\newcommand{\resMRProblems}{2303}
+
+\newcommand{\resMoreSeeds}{17, 101, 314, 777 and 2718}
+
+\newcommand{\resInitialDelta}{$+3.25$ $[1.13,5.11]$}
+
+\newcommand{\resExtraDelta}{$+4.81$ $[3.19,7.80]$}
+
+\newcommand{\resMRInitial}{$-1.73$ $[-3.11,0.02]$}
+
+\newcommand{\resMRExtra}{$+2.26$ $[0.67,4.13]$}
+
+\newcommand{\resDefaultPBBce}{60.83}
+
+\newcommand{\resDefaultPBPool}{65.07}
+
+\newcommand{\resDefaultPBExt}{66.71}
+
+\newcommand{\resDefaultPRBce}{57.63}
+
+\newcommand{\resDefaultPRPool}{61.18}
+
+\newcommand{\resDefaultPRExt}{59.05}
+
+\newcommand{\resExternalN}{129}
+
+\newcommand{\resExternalRaw}{200}
+
+\newcommand{\resExternalOverlap}{9}
+
+\newcommand{\resExternalLength}{62}
+
+\newcommand{\resExternalProblems}{71}
+
+\newcommand{\resExternalClean}{27}
+
+\newcommand{\resExternalPairs}{1,600}
+
+\newcommand{\resExternalRuns}{18}
+
+\newcommand{\resQwenBalZero}{$+2.15$ $[-3.66,7.49]$}
+
+\newcommand{\resQwenBalDev}{$+1.48$ $[-10.91,8.35]$}
+
+\newcommand{\resQwenBalPair}{$-1.69$ $[-2.81,-0.52]$}
+
+\newcommand{\resQwenPoolZero}{$+6.11$ $[2.32,10.51]$}
+
+\newcommand{\resQwenPoolDev}{$+3.99$ $[-8.69,10.76]$}
+
+\newcommand{\resQwenPoolPair}{$-2.12$ $[-3.08,-1.08]$}
+
+\newcommand{\resGemmaBalZero}{$-7.15$ $[-15.54,1.35]$}
+
+\newcommand{\resGemmaBalDev}{$+0.18$ $[-11.63,2.75]$}
+
+\newcommand{\resGemmaBalPair}{$+0.23$ $[-0.48,0.90]$}
+
+\newcommand{\resGemmaPoolZero}{$-5.37$ $[-11.27,-0.24]$}
+
+\newcommand{\resGemmaPoolDev}{$-2.86$ $[-16.85,0.56]$}
+
+\newcommand{\resGemmaPoolPair}{$-0.52$ $[-1.12,0.08]$}
+
+\newcommand{\resFlipCount}{4}
+
+\newcommand{\resFlipTotal}{28,800}
+\newcommand{\resToyMix}{8/15}
+\newcommand{\resToyRand}{76/125}
+\newcommand{\resToyGrid}{79/125}
+\newcommand{\resToyTanE}{18/25}
+\newcommand{\resToyTanA}{8/25}
+\newcommand{\resToyGap}{7/250}
+\newcommand{\resToyN}{20}
+\newcommand{\resToyOther}{11}
+\newcommand{\resToyFull}{33/52}
+\newcommand{\resToyRanked}{72/125}
+\newcommand{\resToySlope}{11/15}
+\newcommand{\resToyRatioA}{8/11}
+\newcommand{\resToyRatioB}{2/3}
+
+\newcommand{\resOrderedTotal}{4,042}
+
+\newcommand{\resPairBelow}{1,631}
+
+\newcommand{\resPairAbove}{874}

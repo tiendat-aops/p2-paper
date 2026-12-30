@@ -1,0 +1,54 @@
+\section{Training and evaluation details}
+\label{app:train}
+\paragraph{Classifier.}
+We prepend the problem and a solution header to a numbered list of steps. A learned separator follows each step. We use the released checkpoints for \href{https://huggingface.co/Qwen/Qwen3.5-4B}{Qwen3.5-4B}, \href{https://huggingface.co/Qwen/Qwen3.5-9B}{Qwen3.5-9B} and \href{https://huggingface.co/google/gemma-3-4b-it}{Gemma 3 4B-IT}. A linear classifier with bias maps the final hidden state of each separator to a scalar error logit. Training and evaluation use a causal mask. The entire solution fits in \resContext{} tokens. Annotated steps after the first error contribute no labels.
+
+We fine-tune the embeddings and classifier together with rank-\resRank{} LoRA adapters \citep{lora} on the available attention and feed-forward projections. The LoRA scaling parameter is twice the rank and dropout is \resDropout. We use a bfloat16 backbone and compute the head and losses in single precision. The two epochs cover \resTrainBad{} flawed and \resTrainGood{} clean solutions each. We use AdamW \citep{adamw} with learning rate $10^{-4}$, weight decay \resAlpha, cosine decay to a tenth of that rate and gradient clipping at unit norm.
+
+Seeds run from \resFirstSeed{} through \resLastSeed. Training ran on A100 and RTX 5090 GPUs. For the larger Qwen model we split a batch into smaller groups for gradient accumulation. We retain the denominators of the full batch and clip once per update. We compare losses within a backbone. Differences in hardware and batching complicate comparisons across model sizes.
+
+\begin{table*}[t]
+\centering\small
+\input{tables/v13/fixed}
+\caption{Smooth max minus mean in SolF1 points. The balanced metric gives equal weight to each error-position band and to each clean length group. The other two columns of estimates use the original solution frequencies at zero and at development cutoffs.}
+\label{tab:fixed}
+\end{table*}
+
+\paragraph{Holdout construction.}
+For the PRM800K internal holdout, we screen the remaining phase-two training problems against available prior problems. We normalize Unicode, fold case and retain alphanumeric characters. We exclude exact matches, identical digit-masked templates and normalized insertion--deletion similarities of at least \resThresholdTrain\%. In deterministic hash order we also exclude repeated templates and similarities of at least \resThresholdHold\% to retained problems.
+
+We follow the solver's original steps to the first negative human rating. Neutral ratings count as valid. Clean solutions must finish with all steps rated. We exclude screening examples, conflicting annotations and inputs that exceed either tokenizer's length limit. We keep at most one solution per class per problem. For ProcessBench we remove normalized matches to training and development problems and enforce the common length limit.
+
+\paragraph{Local ranking.}
+Step AUROC compares a first error with a valid step drawn from a clean solution or a prefix preceding the first error. We use every eligible pair within the same source subset, step index and total number of steps. We obtain \resPairsPB{} pairs on ProcessBench and \resPairsPRM{} on PRM800K. The metric weights groups according to their number of pairs. Total length serves only to form evaluation groups and is unavailable to the classifier at the scored position.
+
+\section{Decision rules and uncertainty}
+\label{app:decision}
+\paragraph{Locked comparison.}
+We fixed the cohort, models, seeds and decision rule internally before training. For each checkpoint we compute $H$ over solutions and average paired differences across seeds. A paired bootstrap resamples seeds and test problems independently with replacement for \resBootstrap{} draws. We keep each problem intact.
+
+The reported decision interval spans the percentile interval and a second interval centered at the observed difference. Its half-width is the two-sided 95\% Student critical value with nine degrees of freedom times the root sum of the squared standard errors over seeds and over problems at fixed seeds. This calculation can count interaction variance twice. We treat the interval as approximate.
+
+A conditional second test concerned adding a ranking loss to smooth max. For each first error, this term compares its logit to every nonempty valid smooth prefix maximum and every smooth clean maximum in the batch. It averages the two class means of $s(2h+M_\tau-V)$, counting empty prefixes as zero. Its multiplier was \resBWeight{} (rounded). The primary comparison did not pass, so the prespecified test of noninferiority within two points did not proceed. The ranking runs are separate from the \resRuns{} checkpoints used to compare pooling.
+
+
+\begin{table*}[t]
+\centering\small
+\input{tables/v13/bce}
+\caption{Smooth max minus step BCE in percentage points. Columns follow Table~\ref{tab:curves}. See Tables~\ref{tab:auxiliary} and~\ref{tab:ranges} for pointwise ranges. Both models use a separate cutoff for each calibration target.}
+\label{tab:bce}
+\end{table*}
+\begin{table*}[t]
+\centering\small
+\input{tables/v13/alarm}
+\caption{Rates at the \resQuant{}th percentile with one cutoff per model. Max denotes smooth max. The three false alarm differences sum to the negative of the clean acceptance difference before rounding.}
+\label{tab:alarm}
+\end{table*}
+
+\paragraph{Planned pooling control on reused data.}
+Table~\ref{tab:fixed} includes the primary ProcessBench metric for this comparison. We average Exact equally over the three error-position bands. We average clean acceptance equally over solutions with fewer than \resWindow{} steps and those with at least \resWindow. The harmonic mean of these two averages is $H_{\rm bal}$. This metric differs from the original SolF1 and from the problem-weighted quantile analysis.
+
+We required a gain of at least two points in $H_{\rm bal}(0)$ with a positive lower endpoint and a lower endpoint above $-1$ point in ordinary SolF1 at the development cutoff. Both 4B backbones had to meet both criteria. We applied the same check separately to the 9B extension. The first criterion holds in each case. The second fails in each case. The development cutoff is fitted once per checkpoint. We score this comparison separately from the original holdout test, using the same evaluation batches within each backbone. Numerical differences near zero can change individual decisions.
+
+\paragraph{Position analysis.}
+For each of \resRefits{} draws we assign independent unit exponential weights to problems and resample paired seeds with replacement. We share problem weights across folds and models, including during calibration. We refit the global cutoffs, common targets and sequential cutoffs within every draw. We keep the folds and the capped calibration problem sets fixed. For matched AUROC we weight each eligible pair by the product of its two problem weights. Under the original weights, each eligible pair counts equally. We recompute the integrated differences in each draw and refit the conditional alarm targets in Appendix~\ref{app:transfer}. We use the central 95\% of each distribution for pointwise ranges. These ranges do not adjust for our choice of targets or analyses.

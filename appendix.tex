@@ -1,61 +1,191 @@
-\section{Training and evaluation details}
-\label{app:train}
-\paragraph{Data.}
-The builder takes the selected PRM800K phase-two completion, falls back to a human completion and then prefers a negatively rated candidate if no selection exists. It stops at the first negative rating. It excludes normalized problem keys from the supplied evaluation files and ProcessBench. It samples nested training sets with a target ratio of four erroneous solutions per clean solution. The largest split can reuse problems to fill the quota. $N$ counts solutions throughout.
-
-\paragraph{Classifier.}
-Each input contains the problem and numbered steps. A linear head reads the hidden state at each step separator. The trainer uses a bfloat16 backbone, low-rank adapters on attention and feed-forward projections, trainable embeddings and a full-precision head. Run metadata record \resEpochs{} epochs, learning rate \resRate{} and batches of \resBatch{} solutions for Q and G or \resMathBatch{} for M. The trainer uses AdamW, gradient clipping and cosine decay.
-
-The following are source defaults. The run summaries do not record command-line overrides for these settings. Adapter rank is \resRank, maximum length is \resLength{} tokens and the bootstrap uses \resDraws{} draws by default. Training skips examples whose first error falls beyond the scored steps. At evaluation, the trainer repeats the last score for missing steps and uses the last available token if no separator survives. This can introduce ties.
-
-\paragraph{Loss details.}
-The margin defaults to $\gamma=\resMargin$ and the smooth maximum uses $\tau=\resTau$. L2 clips the negative-to-positive ratio to $[1,\resCap]$ with a denominator of at least one. L3, L5 and L6 use $\lambda=\resLambda$ for BCE. L4 uses \resWithinWeight. If no eligible pairs exist, L3 and L4 return BCE and L5 and L6 retain scaled BCE. L4 therefore changes both the pairs and the weight relative to L6.
-
-\paragraph{Decomposing T3.}
-Let $B_F$ denote Exact at the test SolF1 optimum, used only for diagnosis. Then
+\section{Pooling and the two-step calculation}
+\label{app:toy}
+\paragraph{Gradient allocation.}
+Let $\sigma$ be the logistic function. Differentiating the group penalties gives
 \begin{align*}
- \mathrm{CleanTO}&=\best-B_F,\\
- \mathrm{CalErr}&=B_F-\exact(t),\\
- T3&=\mathrm{CleanTO}+\mathrm{CalErr}.
+ \partial_{z_j} g_{\avg}
+ &=\sigma(h+z_j)/|G|,\\
+ \partial_{z_j}g_{\peak}
+ &=\sigma(h+M_\tau)\,
+ \frac{\exp(z_j/\tau)}{\sum_{k\in G}\exp(z_k/\tau)}.
 \end{align*}
-CalErr can be negative because the test F1 optimum may sacrifice Exact to accept more clean solutions. Step AUROC gives ties half credit and excludes post-error steps.
+The second gradient sums to $\sigma(h+M_\tau)$, which is at least the mean of the individual sigmoids. Figure~\ref{fig:example} uses the same width scale for both gradient sums. Only the printed percentages normalize within each loss. Rounding can affect their sum. During the 4B mean-loss runs we also evaluated both formulas on identical logits. For groups of six or more valid steps, the ratio of average gradient sums ranges from \resGradientLow{} to \resGradientHigh{} across backbones and group types. This comparison concerns logit gradients before the optimizer update.
 
-\section{Pilot controls}
-\label{app:pilot}
-\paragraph{Training objective.}
-\input{tables/pilot-example}
-This pilot used Qwen3.5-4B. Figure~\ref{fig:example} illustrates the mechanism with a selected pair from the larger training experiment.
+\begin{table*}[t]
+\centering\small
+\input{tables/v13/refit}
+\caption{Paired differences in Exact (pp). Change means the matched difference minus the original difference for first-step errors. The last two column groups show the remaining smooth max advantage after matching. Intervals are pointwise resampling ranges.}
+\label{tab:refit}
+\end{table*}
 
-\paragraph{Prompt and routing controls.}
-\begin{center}
-\small\input{tables/pilot}
+\begin{table*}[t]
+\centering\small
+\input{tables/v13/mix}
+\caption{Sensitivity to the distribution of first errors. Estimates compare smooth max with mean at the \resQuant{}th percentile under one cutoff per model. The baseline error shares in order, in percent, are \resSharesPB{} on PB and \resSharesPRM{} on PRM. The last column gives the minimum share of error probability that must move across bands to erase the observed gain. A dash means no such mixture exists for these estimates.}
+\label{tab:mix}
+\end{table*}
 
-\medskip
-\input{tables/router}
-\end{center}
-The first panel uses the Qwen3.5-9B written pilot. FPR is the percentage of valid alternative solutions flagged. The second panel uses a nominal \resBudget\% gate. Calls and tokens are percentages of full written replay. Recall measures selection of the first error before stopping. The replay lacks asymmetric confirmation scores.
+\paragraph{Population objective.}
+Set $p=\resTrainPrior/100$, $a=Z_1+\theta_1$ and $b=Z_2+\theta_2$. Use $g(a,b)$ to denote the clean group penalty. The population risk in Section~\ref{sec:theory} is the expectation of
+\begin{align*}
+ &p\,s(h-a-2)+(1-p)\,s(h-b-2)\\
+ &\qquad +(1-p)\,s(h+a)+g(a,b).
+\end{align*}
+The error terms are strictly convex in their respective offsets. The valid terms are convex and grow with either offset as it tends to positive infinity. The error terms grow as the offsets tend to negative infinity. Hence a unique minimizer exists.
 
-\section{Open experiments}
-A teacher that writes a check before scoring each step could provide richer training targets. To isolate the effect of those targets, we would compare students with and without distillation at fixed training size and backbone.
+For mean pooling, let $p_1=p$, $p_2=1-p$, $q_1=1-p+1/2$ and $q_2=1/2$. The stationary point is $\theta_j=-1+\log(p_j/q_j)$. To check it, use the normal density identity
+\[
+ \expct\,\sigma(x+Z)=e^{x+1/2}\expct\,\sigma(-x-1+Z)
+\]
+for $Z$ standard normal and $x=h+\theta_j$. The identity follows by writing $\sigma(y)=e^y\sigma(-y)$ and completing the square. Here $2h=1$, so the two sigmoid expectations in the first-order condition cancel after substitution.
 
-\input{tables/D}
+For smooth max we solve the two gradient equations by Newton iteration. We rotate the independent normals to their half-sum and half-difference. We integrate the first by \resQuadrature{}-node Gauss--Hermite quadrature and the second on a grid from $-7$ to $7$ with spacing \resFine. For each loss we solve $\Phi(c_1)\Phi(c_2)=\resQuant/100$ by bisection with $c_j=t-\theta_j$. Then
+\[
+ E_1=\Phi(2-c_1),\quad E_2=\Phi(c_1)\Phi(2-c_2).
+\]
+The numerical example gives a change of $+\resToyPlus$ points at the training mixture and $\resToyMinus$ points when only \resTestPrior\% of errors occur at step one.
 
-A larger backbone offers a separate test of whether the ordering of training objectives changes with model capacity. This comparison requires matching training examples and batch sizes.
+\section{Averaging across calibration targets}
+\label{app:area}
+For one calibration set define $G(x)$ as the weighted fraction of clean maxima strictly below $x$. Let $Q(q)$ be the smallest observed maximum at which the cumulative fraction reaches $q$, where $0<q\le 1$. On a flawed evaluation solution,
+\[
+ U\le Q(q)<V\iff G(U)<q\le G(V).
+\]
+The strict convention in $G$ handles ties. The solution's contribution to Exact averaged over $q\in(l,r]$ is
+\[
+ \frac{[\min\{r,G(V)\}-\max\{l,G(U)\}]_+}{r-l},
+\]
+where $[x]_+=\max(x,0)$. We average over weighted solutions, splits and seeds. We use the grid in Figure~\ref{fig:curves} only for plotting.
 
-\input{tables/C2}
 
-\section{Run-level results}
-\label{app:runs}
-Run labels give backbone, training size, loss and seed. Q denotes Qwen3.5-4B, M denotes Qwen2.5-Math-7B-Instruct and G denotes Gemma-3-4b-it. The two CI columns follow F1 and $R$, respectively. TO and Cal denote CleanTO and CalErr. All rates use percentages. Rounding can affect sums.
+\section{Additional comparisons}
+\label{app:bce}
+The comparison with step BCE in Table~\ref{tab:bce} also changes group weights and margin. Our SolF1 combines two class-conditional rates. The threshold analysis of \citet{lipton} instead concerns the harmonic mean of precision and recall. We select the development cutoff directly for our metric.
 
-On \resRaw{} right-answer/wrong-process (RAWP) solutions, Q at $N=\resMidN$ and seed \resSeed{} improves Exact from \resRawOne\% with L1 to \resRawSix\% with L6. L6 flags some step in \resAnySix\% of these solutions. The gap measures how often an alarm points to the wrong step.
-\newcommand{\ledger}[2]{%
-\begin{table*}[p]
+\begin{table*}[t]
 \centering\footnotesize\setlength{\tabcolsep}{3pt}
-\resizebox{0.94\textwidth}{!}{\input{tables/#1}}
-\caption{#2}\label{tab:#1}
-\end{table*}}
-\ledger{processbench_full}{Full ProcessBench. Brackets show 95\% problem-cluster intervals with development refitting.}
-\ledger{subsets}{Full ProcessBench by subset at the same global cutoff. Cells give F1 / Exact / CleanAcc. The last two columns give RAWP first-error accuracy and detection of any error.}
-\ledger{prm800k}{Held-out PRM800K. Columns and intervals follow Table~\ref{tab:processbench_full}.}
-\ledger{processbench}{Smaller ProcessBench evaluation. Columns and intervals follow Table~\ref{tab:processbench_full}.}
+\input{tables/v13/auxiliary}
+\caption{Smooth max minus the indicated control (pp). Brackets give pointwise 95\% resampling ranges. AUROC uses position- and length-matched pairs. Hit and Blocked use one cutoff at the \resQuant{}th percentile.}
+\label{tab:auxiliary}
+\end{table*}
+
+\paragraph{Clean alarms and residual differences.}
+\label{app:profile}
+Table~\ref{tab:alarm} gives the initial alarm rates. After matching, the largest absolute gap in mean clean acceptance is \resMaxK{} points. The largest first-alarm gap across bands is \resMaxAlarm{} points. Table~\ref{tab:refit} gives the localization differences.
+
+\section{Sensitivity to error positions}
+\label{app:mix}
+Let $w_j$ be the problem-weighted fraction of errors in band $j$ and $d_j$ the difference in Exact within it. Fix the cutoffs and conditional distributions. We seek the smallest total variation distance
+\[
+ \min_{v\in\Delta}\ \tfrac12\sum_j |v_j-w_j|
+ \quad\text{subject to}\quad \sum_j v_jd_j\le 0,
+\]
+where $\Delta$ is the probability simplex. All observed aggregate gains are positive. If all $d_j>0$, no tie is possible.
+
+Otherwise, move mass to the lowest-effect band from the highest-effect bands in descending order until the gap vanishes. Moving mass $x$ from $i$ to $j$ reduces the gap by $x(d_i-d_j)$. Any transfer to a different destination or from a lower-effect available donor yields at most the same reduction. This proves optimality.
+
+In Table~\ref{tab:mix} we vary only the mixture. Transfer to a new domain could also change how often a verifier locates errors within each band, so the distances describe sensitivity to reweighting the observed data.
+
+\section{Calibration checks on saved scores}
+\label{app:reset}
+\begin{table*}[t]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\input{tables/v13/ranges}
+\caption{Smooth max minus the indicated control in Exact (pp) under one cutoff per verifier. We refit the cutoff in each draw. The last two columns integrate over the selected band and the full range, respectively. Brackets give pointwise 95\% ranges here and below.}
+\label{tab:ranges}
+\end{table*}
+
+\begin{table*}[t]
+\centering\small
+\input{tables/v13/absolute}
+\caption{Absolute rates (\%) at the \resQuant{}th percentile. The first three pairs count first alarms as a fraction of all clean solutions, including those that end before the band. The last pair counts exact localization among first-step errors.}
+\label{tab:absolute}
+\end{table*}
+
+\begin{table*}[t]
+\centering\small
+\input{tables/v13/sweep}
+\caption{Change in the smooth max minus mean difference on first-step errors (pp) after matching with two bands, step one and all later steps. Later cutoffs cannot affect step one. Each column uses a different calibration percentile.}
+\label{tab:sweep}
+\end{table*}
+
+\begin{table*}[t]
+\centering\small
+\input{tables/v13/alarmsCI}
+\caption{Differences in first alarms on clean solutions in Figure~\ref{fig:position}a with pointwise resampling ranges (pp). Each band uses the same denominator.}
+\label{tab:alarmsci}
+\end{table*}
+
+\paragraph{Reusing the same calibration decisions.}
+Tables~\ref{tab:absolute} and~\ref{tab:alarmsci} give the rates and uncertainty behind Figure~\ref{fig:position}. Let $a$ and $m$ denote the first-step alarm rates on clean calibration solutions under the original single cutoffs for smooth max and mean. Write $A(x)$ and $M(x)$ for first-step Exact on held-out solutions after setting each model's step-one cutoff to the empirical quantile at level $1-x$. Write $G$ for the original difference in first-step Exact.
+
+For smooth max, fitting to $a$ selects the highest first-step score accepted on clean calibration data. It preserves each calibration decision at that step but can lower the cutoff. The same holds for mean at $m$. With no first-step alarms, the new cutoff is the largest observed clean first-step score. This case occurred in \resNoAlarm\% of the calibration folds pooled across seeds for mean on PRM800K with Qwen3.5-4B. The original gap exceeded $A(a)-M(m)$ by \resResetGap{} points in that comparison.
+
+\begin{table*}[t]
+\centering\footnotesize\setlength{\tabcolsep}{2pt}
+\input{tables/v13/thresholds}
+\caption{First-step Exact (pp). The first column gives $S$, the original gap minus the gap after refitting at each model's own rate. The second compares common and individual targets under the same quantile rule. The last two give $D$ and $R$. Only $S+D+R$ sums to the original gap.}
+\label{tab:thresholds}
+\end{table*}
+
+\paragraph{Separating the two changes.}
+For $c=(a+m)/2$ we compare $A(c)-M(c)$ with $A(a)-M(m)$. Table~\ref{tab:thresholds} reports this paired change separately from the effect of refitting at the original rates. To summarize both reference rates symmetrically, define
+\begin{align*}
+ S &= G-[A(a)-M(m)],\\
+ D &= \tfrac12\big[A(a)-A(m)\\
+   &\qquad\quad +M(a)-M(m)\big],\\
+ R &= \tfrac12\big[A(a)-M(a)\\
+   &\qquad\quad +A(m)-M(m)\big].
+\end{align*}
+Then $G=S+D+R$. The average change $D$ from switching targets on fixed scores is positive in all six comparisons. The ranges for the residual $R$ include zero and allow differences in either direction. Actual alarm rates on held-out solutions can differ at the same target. Consequently $R$ does not isolate discrimination.
+
+\paragraph{Discrete alarm rates.}
+If the two empirical alarm counts sum to an odd number in a fold with equal weights, their midpoint corresponds to half an observation. Strict crossing can then leave some of the target unused. With ties or unequal weights the attainable rates can be farther apart. We compare the gap at the midpoint with the average of the two endpoint gaps, $R$. Relative to the individual refits the latter change is $R-[A(a)-M(m)]=-D$. This contrast avoids evaluating the midpoint but still depends on the two estimated targets.
+
+For a sensitivity check we mix the two adjacent attainable cutoffs for each verifier so that its expected first-step alarm rate equals the midpoint on the calibration fold. We evaluate the expected decision on held-out cases. On the original sample this increases the smooth max minus mean gap by \resMixMin{} to \resMixMax{} points relative to the deterministic midpoint. All six gaps remain below $R$. Even with continuously adjustable rates, a nonlinear response to the target can make the midpoint differ from the average of the endpoints.
+
+\section{Finer control of false alarms}
+\label{app:transfer}
+\begin{table*}[t]
+\centering\small
+\input{tables/v13/calcheck}
+\caption{Smooth max minus mean in Exact (pp) at the average target. Each pair of columns holds the denominator fixed while varying the number of bands. The last column compares the two at-risk estimates on paired draws.}
+\label{tab:resolution}
+\end{table*}
+
+\begin{table*}[t]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\input{tables/v13/transfer}
+\caption{Ten bands with conditional targets. Each row compares smooth max with mean under the same target profile (pp). Max and Mean use the named model's reference profile for both verifiers. Average uses their arithmetic mean. Positive $\Delta K$ means smooth max accepts more clean solutions.}
+\label{tab:hazard}
+\end{table*}
+
+\paragraph{What changes when bands get narrower?}
+The original bands group steps two through five together and all steps from six onward together. With ten bands, each of the first nine steps has a separate cutoff. The last band includes every step from ten onward. This lets us remove a different increasing transformation at each of the first nine positions under the assumptions in Section~\ref{sec:match}. A shift within the last band can still matter.
+
+We vary the denominator separately. The original rule sets each band's first-alarm probability relative to all clean solutions. For the conditional rule, a solution is at risk in a band if it contains that band's first step and has survived earlier bands. At each model's original global cutoff, estimate the following on the clean calibration fold:
+\[
+ h_j=\frac{\text{weight first flagged in band }j}
+              {\text{weight at risk in band }j}.
+\]
+Use one model's profile or their elementwise average for both models. For each verifier, start with every clean calibration solution and process bands in order. Among those currently at risk, use the weighted quantile at level $1-h_j$ of the band maximum. Remove solutions that cross this cutoff. The current risk set can differ between verifiers and from the one used to estimate the target. We never use future length to decide whether to stop at a given step.
+
+\paragraph{Sensitivity to the reference.}
+Table~\ref{tab:resolution} holds the choice of reference fixed. Table~\ref{tab:hazard} varies it. At the smooth max reference, smooth max accepts fewer clean solutions in every comparison. At the mean reference it accepts more in every comparison. Setting a common conditional target therefore need not equalize realized clean acceptance. This sensitivity remains relevant even with separately calibrated positions. On ProcessBench, the three observed clean acceptance gaps under the mean reference lie outside their central resampling ranges. We treat these ranges as a description of sensitivity to reweighting. We have no coverage guarantee for these fitted rules.
+
+\paragraph{Why equal marginal rankings can leave a residual.}
+Consider solutions with an error at step two. Both verifiers have the same clean trajectories and the same marginal scores at each position on flawed trajectories. On a flawed solution each score takes values $-1$ and $+1$ with equal probability. For one verifier $z_2=-z_1$, and for the other $z_2=z_1$. At cutoff zero, both hit half of the errors. The first verifier reaches every hit and the second blocks every hit. Even exact agreement on the clean alarm profile and on local ranking leaves a gap of one half in Exact.
+
+\section{Human pilot on first-error labels}
+\label{app:pilot}
+\paragraph{Sample.}
+We used \resPilotProblems{} problems from the GSM8K training split \citep{cobbe}. From a pool of thirty problems we selected eight for Qwen3.5-9B, seven for Qwen3.5-4B and five for Qwen2.5-1.5B-Instruct. Each selected problem had two generated solutions from the same model, one with a numeric answer matching the reference and one with a different answer. We sampled within answer groups, shuffled the solutions and presented them individually. This design fixes the proportion of matching answers.
+
+\paragraph{Instructions.}
+Two human annotators each labeled every solution without AI assistance. They were asked to read in order and judge each line using only the information available up to that line. They recorded zero for a valid solution, the first invalid line otherwise, or a question mark if undecidable. The answer line counted as a step. A mistaken interpretation of a quantity counted as an error even when the arithmetic was correct. A valid but unnecessary calculation did not. Later corrections did not erase earlier errors.
+
+\paragraph{Agreement before review.}
+All \resPilotN{} solutions received two numeric labels. Exact agreement, including label zero, was \resPilotLine{}/\resPilotN{} (\resPilotLinePct\%, unweighted Cohen's $\kappa=\resPilotLineK$). Collapsing all positive line numbers into one category gave \resPilotBinary{}/\resPilotN{} (\resPilotBinaryPct\%, $\kappa=\resPilotBinaryK$). Three disagreements concerned whether a solution contained an error. Three concerned its location.
+
+\paragraph{Resolution and scope.}
+An author rechecked the \resPilotDisagree{} disagreements across \resPilotAffected{} problems and agreed with the same annotator in all six cases. We retained all solutions, with \resPilotClean{} labeled clean and \resPilotError{} flawed. Of the solutions with matching answers, \resPilotMasked{} had a quantity described incorrectly. One confused the number of slices remaining with the number eaten. The other attributed a remaining portion of cake to the guests. The review resolved disagreements only. It cannot identify shared mistakes or establish either annotator's accuracy. These selected pairs provide no estimate of error prevalence in ordinary generations. No verifier performance result uses this pilot.

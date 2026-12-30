@@ -1,0 +1,28 @@
+{
+  "pilot_hashes": {
+    "qwen": "7b2088a8871efb3e6f08f37fefc3fdaabcbbf31ddd04c76e35b130ea9df2abae",
+    "gemma": "0a10ffd518fc157874f64eae5f457898fd6684ab8f6a321e56a3aec579328a77"
+  },
+  "rule": "median of 24 LoRA gradient norm ratios R/P pooled across models, batches 5-16, pilot seed 909",
+  "train": "train_2000.jsonl",
+  "seeds": [
+    42,
+    1337,
+    2026
+  ],
+  "epochs": 2,
+  "flawed": 8,
+  "clean": 2,
+  "arms": {
+    "A": "R",
+    "B": "R+lambda*P",
+    "C": "R+lambda*S"
+  },
+  "margin": 1,
+  "temperature": 0.15,
+  "primary": "B minus A on full ProcessBench at zero per backbone, mean paired SolF1 points over three seeds",
+  "mechanism": "B minus C at zero",
+  "secondary": "dev threshold, oracle, PRM800K and MR-GSM8K transfer with PB cutoff",
+  "scope": "exploratory only, test problems reused, no equivalence or confirmatory claim",
+  "lambda": 1.2251156414413953
+}

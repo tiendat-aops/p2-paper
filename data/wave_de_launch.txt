@@ -1,0 +1,6 @@
+[2026-12-17 16:54:17] STARTING waveD_qwen35_4b_n2000_L6_distill03_s42 | model=Qwen/Qwen3.5-4B | loss=L6_cross_margin | distill_w=0.3 | seed=42
+[2026-12-17 17:30:56] STARTING waveD_qwen35_4b_n2000_L6_distill10_s42 | model=Qwen/Qwen3.5-4B | loss=L6_cross_margin | distill_w=1.0 | seed=42
+[2026-12-17 18:07:35] STARTING waveD_qwen35_4b_n2000_L6_distill03_s1337 | model=Qwen/Qwen3.5-4B | loss=L6_cross_margin | distill_w=0.3 | seed=1337
+[2026-12-17 18:44:26] STARTING waveC2_qwen35_9b_n2000_L1_bce_s42 | model=Qwen/Qwen3.5-9B | loss=L1_bce | distill_w=0.0 | seed=42
+[2026-12-17 19:32:10] STARTING waveC2_qwen35_9b_n2000_L6_cross_margin_s42 | model=Qwen/Qwen3.5-9B | loss=L6_cross_margin | distill_w=0.0 | seed=42
+[2026-12-17 20:19:43] STARTING waveC2_qwen35_9b_n2000_L6_distill03_s42 | model=Qwen/Qwen3.5-9B | loss=L6_cross_margin | distill_w=0.3 | seed=42

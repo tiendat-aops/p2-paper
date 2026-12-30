@@ -1,0 +1,34 @@
+{
+  "arms": [
+    "BCE",
+    "A",
+    "B"
+  ],
+  "clean": 495,
+  "dev": 180,
+  "flawed": 479,
+  "lambda": 1.2251156414413953,
+  "margin": 1,
+  "models": [
+    "qwen",
+    "gemma"
+  ],
+  "primary": "H(0), A-BCE >0 on both backbones",
+  "problems": 728,
+  "secondary": "conditional B-A upper endpoint <2 on both",
+  "seeds": [
+    7001,
+    7002,
+    7003,
+    7004,
+    7005,
+    7006,
+    7007,
+    7008,
+    7009,
+    7010
+  ],
+  "temperature": 0.15,
+  "test": 974,
+  "utc": "2026-12-25T03:48:35.522818+00:00"
+}

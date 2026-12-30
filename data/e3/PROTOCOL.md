@@ -1,0 +1,19 @@
+# P2 E3 · 23 December 2026 · locked before verifier inference
+
+One primary question. On previously unused, in-context Hard2Verify solutions, does Qwen3.5-4B trained with L6 improve SolF1 over Balanced? Use the three original E2 seeds (42, 1337, 2026) and final epoch two only. No training or target tuning. Gemma 3 4B replication, L3, the zero rule and the paired synthetic tasks are secondary. Never pool the two backbones or tasks.
+
+## Sample
+
+Use the public [Hard2Verify test](https://huggingface.co/datasets/Salesforce/Hard2Verify/tree/8f1226246127de3775e92006435ec84781183079), human step labels, CC BY-NC 4.0, for research evaluation only. Use the official [reader](https://github.com/SalesforceAIResearch/Hard2Verify/blob/main/utils.py), keep the inputs private and never publish decoded questions. Convert the first incorrect zero-based index to one-based with zero for no errors. Check all step labels against that index. Do not change steps. Require a complete sequence under both tokenizers with the E2 format at 2,048 tokens.
+
+Prior pool includes P1 dev/test, the small processed subset, P2 pilots with prompts, training through N=8000, development, tests, and all MR questions. Reject overlap under NFKC case-folded alphanumeric text, digit-masked template equality or normalized Indel similarity at least 65/100. The conservative cutoff follows inspection of candidate prompt matches before scoring. It removes a likely reformulation missed at 85. This screen cannot rule out every paraphrase or pretraining overlap. PRMBench was rejected as a primary dataset due to prompt overlap. No candidate verifier output was consulted.
+
+Of 200 records, 9 fail overlap and 62 more exceed the length cap. Keep 129 solutions (102 flawed, 27 clean) over 71 problems. Report as an external stress test of short solutions. The historical PB bootstrap at this problem count suggests a half-width of about 6.4 points. Class balance and difficulty differ, so this is a rough planning estimate only. This small study may leave modest gains unresolved.
+
+## Estimand and decision
+
+Score all steps in one forward pass, using stored E2 checkpoints, original formatter and six-decimal logits. Use the first logit strictly above the saved full ProcessBench development cutoff per checkpoint, zero otherwise for no alarm. At each seed compute pooled harmonic mean of exact first error on erroneous solutions and acceptance on clean ones. Average paired L6 minus Balanced differences across the three fixed seeds. Use 2,000 paired bootstrap draws (NumPy seed 20261223), resampling PB dev problems and target problems separately, keeping all solutions, refitting PB dev thresholds on each draw using replay.fit and its existing plateau rule. Resample draws missing a class and report count. Strictly positive lower percentile endpoint supports a gain on this cohort, strictly negative upper endpoint favors Balanced. Otherwise report unresolved. Report per-seed Exact, CleanAcc and SolF1 at both boundaries. No adjustments for secondary comparisons.
+
+## Paired diagnostic
+
+Use 400 problems per arithmetic template with one valid prefix, same-length decimal edits of +1 or -1, balanced directions within each of two forms of the next step. Shuffle with seed 20261223. Verify labels through separate inverse arithmetic checks before release. Compare the fraction with the erroneous continuation scoring higher than its correct counterpart, half credit for ties. Record the paired difference over fixed seeds and bootstrap problems. 1,600 independent problems give a worst-case normal half-width of 4.9 points for a bounded paired difference under independent sampling. Templates are fixed, so this does not estimate general performance on natural proofs. These programmatic checks do not replace an independent human review of varied valid derivations. Never combine the diagnostic with the primary evaluation.
